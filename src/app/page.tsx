@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Home() {
   return (
     <main className="flex min-h-screen items-center justify-center px-6">
@@ -12,10 +14,13 @@ export default function Home() {
           A focused workspace for solving system design problems, building
           architecture diagrams, and reviewing your decisions.
         </p>
-        <div className="mt-10 flex gap-3">
-          <span className="rounded-full bg-blue-600 px-5 py-3 text-sm font-medium text-white">
-            MVP foundation
-          </span>
+        <div className="mt-10 flex flex-wrap gap-3">
+          <Link
+            href="/problems"
+            className="rounded-full bg-blue-600 px-5 py-3 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            Browse problems
+          </Link>
           <span className="rounded-full border border-zinc-300 px-5 py-3 text-sm font-medium dark:border-zinc-700">
             Azure PostgreSQL
           </span>

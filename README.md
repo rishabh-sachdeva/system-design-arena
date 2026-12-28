@@ -37,7 +37,14 @@ Requirements:
    npm run db:generate
    ```
 
-5. Start the development server:
+5. Apply migrations and seed the problem library:
+
+   ```bash
+   npm run db:migrate
+   npm run db:seed
+   ```
+
+6. Start the development server:
 
    ```bash
    npm run dev
@@ -50,6 +57,7 @@ Open `http://localhost:3000`.
 - `npm run db:generate` generates the Prisma client
 - `npm run db:migrate` creates and applies a development migration
 - `npm run db:deploy` applies migrations in a deployed environment
+- `npm run db:seed` adds the starter problem library
 
 The database health endpoint is available at `/api/health`.
 

@@ -25,7 +25,7 @@ CREATE TABLE "problems" (
     "title" TEXT NOT NULL,
     "description" TEXT NOT NULL,
     "difficulty" "ProblemDifficulty" NOT NULL,
-    "estimatedMinutes" INTEGER NOT NOT NULL,
+    "estimatedMinutes" INTEGER NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -37,7 +37,7 @@ CREATE TABLE "problem_requirements" (
     "id" TEXT NOT NULL,
     "problemId" TEXT NOT NULL,
     "text" TEXT NOT NULL,
-    "sortOrder" INTEGER NOT NOT NULL,
+    "sortOrder" INTEGER NOT NULL,
 
     CONSTRAINT "problem_requirements_pkey" PRIMARY KEY ("id")
 );
@@ -47,7 +47,7 @@ CREATE TABLE "problem_hints" (
     "id" TEXT NOT NULL,
     "problemId" TEXT NOT NULL,
     "text" TEXT NOT NULL,
-    "sortOrder" INTEGER NOT NOT NULL,
+    "sortOrder" INTEGER NOT NULL,
 
     CONSTRAINT "problem_hints_pkey" PRIMARY KEY ("id")
 );
