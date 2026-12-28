@@ -3,9 +3,10 @@
 import {
   addEdge,
   Background,
+  ConnectionMode,
   Controls,
   Handle,
-  MiniMap,
+  MarkerType,
   NodeResizer,
   Position,
   ReactFlow,
@@ -15,508 +16,770 @@ import {
   useReactFlow,
   type Connection,
   type NodeProps,
-  type NodeMouseHandler,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 
-import { saveCanvasSnapshot } from "@/app/practice/actions";
-import type {
-  CanvasGraph,
-  CanvasNode,
-  ShapeType,
+import { ShapeBody } from "@/components/shape-body";
+import {
+  componentKinds,
+  defaultNodeSize,
+  defaultShapeColor,
+  facingHandles,
+  findFreeSpot,
+  parseCanvasGraph,
+  shapeLabels,
+  shapeTypes,
+  type CanvasEdge,
+  type CanvasGraph,
+  type CanvasNode,
+  type ComponentKind,
+  type ShapeType,
 } from "@/lib/canvas";
 
-const shapes = [
-  { shape: "rectangle", label: "Rectangle" },
-  { shape: "circle", label: "Circle" },
-  { shape: "database", label: "Database cylinder" },
-  { shape: "rhombus", label: "Rhombus" },
-  { shape: "cloud", label: "Cloud" },
-  { shape: "hexagon", label: "Hexagon" },
-  { shape: "document", label: "Document" },
-  { shape: "parallelogram", label: "Parallelogram" },
-] as const;
+const edgeColor = "#71717a";
+const fitOptions = { maxZoom: 1, padding: "10%" } as const;
+const DRAG_TYPE = "application/system-design-component";
+const kinds = Object.keys(componentKinds) as ComponentKind[];
 
-const shapeLabels: Record<ShapeType, string> = {
-  rectangle: "Rectangle",
-  circle: "Circle",
-  database: "Database cylinder",
-  rhombus: "Rhombus",
-  cloud: "Cloud",
-  hexagon: "Hexagon",
-  document: "Document",
-  parallelogram: "Parallelogram",
-};
+const CanvasModeContext = createContext<{
+  readOnly: boolean;
+  /** The component a new arrow starts from, once it has been picked. */
+  arrowFrom: string | null;
+}>({ readOnly: false, arrowFrom: null });
 
-function shapeStyle(shape: ShapeType) {
-  if (shape === "circle") {
-    return { borderRadius: "50%" };
-  }
+const handles = [
+  { id: "right", position: Position.Right },
+  { id: "left", position: Position.Left },
+  { id: "top", position: Position.Top },
+  { id: "bottom", position: Position.Bottom },
+];
 
-  if (shape === "database") {
-    return { borderRadius: "50% / 12%" };
-  }
-
-  if (shape === "rhombus") {
-    return { clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)" };
-  }
-
-  if (shape === "hexagon") {
-    return { clipPath: "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)" };
-  }
-
-  if (shape === "document") {
-    return { clipPath: "polygon(0% 0%, 100% 0%, 100% 82%, 82% 100%, 0% 100%)" };
-  }
-
-  if (shape === "parallelogram") {
-    return { clipPath: "polygon(18% 0%, 100% 0%, 82% 100%, 0% 100%)" };
-  }
-
-  return { borderRadius: 8 };
-}
-
-function ShapePreview({ shape }: { shape: ShapeType }) {
-  if (shape === "cloud") {
-    return (
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 100 70"
-        className="h-12 w-16 text-blue-50 dark:text-blue-950"
-      >
-        <path
-          d="M28 61C14 61 8 52 8 43C8 33 16 25 28 25C31 10 43 5 55 5C69 5 80 14 82 28C93 29 98 36 98 45C98 55 91 61 80 61Z"
-          fill="currentColor"
-          stroke="#2563eb"
-          strokeWidth="3"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-    );
-  }
+function ShapeNode({ id, data, selected }: NodeProps<CanvasNode>) {
+  const { readOnly, arrowFrom } = useContext(CanvasModeContext);
+  const { updateNodeData } = useReactFlow<CanvasNode, CanvasEdge>();
+  const [isEditing, setIsEditing] = useState(false);
+  const component = data.kind && componentKinds[data.kind];
+  const label = data.label.trim() || "Untitled";
 
   return (
-    <span
-      aria-hidden="true"
-      className="block h-12 w-16 border-2 border-blue-500 bg-blue-50 dark:bg-blue-950"
-      style={shapeStyle(shape)}
-    />
-  );
-}
-
-function ShapeNode({ data, selected }: NodeProps<CanvasNode>) {
-  return (
-    <>
+    <div
+      className={`group relative h-full w-full ${
+        arrowFrom === id
+          ? "rounded-lg outline-2 outline-offset-4 outline-blue-600"
+          : ""
+      }`}
+      onDoubleClick={() => !readOnly && setIsEditing(true)}
+    >
       <NodeResizer
-        color="#2563eb"
-        isVisible={selected}
-        minWidth={80}
-        minHeight={60}
-        keepAspectRatio={data.shape === "circle"}
+        color={defaultShapeColor}
+        isVisible={selected && !readOnly}
+        minWidth={90}
+        minHeight={56}
       />
-      <Handle type="target" position={Position.Left} />
-      {data.shape === "cloud" ? (
-        <div className="relative h-full w-full">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 100 70"
-            preserveAspectRatio="none"
-            className="absolute inset-0 h-full w-full text-blue-50 dark:text-blue-950"
-          >
-            <path
-              d="M28 61C14 61 8 52 8 43C8 33 16 25 28 25C31 10 43 5 55 5C69 5 80 14 82 28C93 29 98 36 98 45C98 55 91 61 80 61Z"
-              fill="currentColor"
-              stroke="#2563eb"
-              strokeWidth="3"
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
-          <span className="relative flex h-full w-full items-center justify-center px-5 text-center text-sm font-medium text-zinc-900 dark:text-zinc-100">
-            {data.label || "Untitled"}
+      <ShapeBody
+        shape={data.shape}
+        color={component?.color ?? defaultShapeColor}
+      />
+      <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-4 text-center text-zinc-900 dark:text-zinc-100">
+        {component && label !== component.label && (
+          <span className="text-xs leading-4 text-zinc-600 dark:text-zinc-400">
+            {component.label}
           </span>
-        </div>
-      ) : (
-        <div
-          className="flex h-full w-full items-center justify-center border-2 border-blue-500 bg-blue-50 px-3 text-center text-sm font-medium text-zinc-900 dark:bg-blue-950 dark:text-zinc-100"
-          style={shapeStyle(data.shape)}
-        >
-          {data.label || "Untitled"}
-        </div>
-      )}
-      <Handle type="source" position={Position.Right} />
-    </>
+        )}
+        {isEditing ? (
+          <input
+            autoFocus
+            aria-label="Component name"
+            defaultValue={data.label}
+            onFocus={(event) => event.target.select()}
+            onBlur={(event) => {
+              updateNodeData(id, { label: event.target.value });
+              setIsEditing(false);
+            }}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === "Enter") {
+                event.currentTarget.blur();
+              }
+              if (event.key === "Escape") {
+                setIsEditing(false);
+              }
+            }}
+            className="nodrag w-full rounded bg-white px-1 text-center text-sm font-medium outline-2 outline-blue-600 dark:bg-zinc-900"
+          />
+        ) : (
+          <span className="line-clamp-3 text-sm font-medium leading-5">
+            {label}
+          </span>
+        )}
+      </div>
+      {handles.map((handle) => (
+        <Handle
+          key={handle.id}
+          id={handle.id}
+          type="source"
+          position={handle.position}
+          className={
+            readOnly
+              ? "opacity-0!"
+              : "h-3! w-3! border-2! border-white! bg-zinc-400! transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-blue-600! group-hover:bg-blue-600! dark:border-zinc-900! dark:bg-zinc-500!"
+          }
+        />
+      ))}
+    </div>
   );
 }
 
 const nodeTypes = { shape: ShapeNode };
 
+function createNode(
+  kind: ComponentKind | undefined,
+  shape: ShapeType,
+  position: { x: number; y: number },
+): CanvasNode {
+  return {
+    id: `node-${crypto.randomUUID()}`,
+    type: "shape",
+    position,
+    ...defaultNodeSize,
+    data: {
+      label: kind ? componentKinds[kind].label : shapeLabels[shape],
+      shape,
+      ...(kind ? { kind } : {}),
+    },
+  };
+}
+
+function createEdge(source: string, target: string, label: string): CanvasEdge {
+  return {
+    id: `edge-${crypto.randomUUID()}`,
+    source,
+    target,
+    sourceHandle: "right",
+    targetHandle: "left",
+    label,
+    data: { async: false },
+  };
+}
+
+function starterGraph(): CanvasGraph {
+  const client = createNode("client", "rectangle", { x: 0, y: 0 });
+  const service = createNode("service", "rectangle", { x: 280, y: 0 });
+  const database = createNode("database", "database", { x: 560, y: 0 });
+
+  return {
+    nodes: [client, service, database],
+    edges: [
+      createEdge(client.id, service.id, "request"),
+      createEdge(service.id, database.id, "query"),
+    ],
+  };
+}
+
+function serialize(nodes: CanvasNode[], edges: CanvasEdge[]) {
+  return JSON.stringify(parseCanvasGraph({ nodes, edges }));
+}
+
+function isTyping(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
+}
+
+const fieldClass =
+  "w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-sm font-normal dark:border-zinc-700 dark:bg-zinc-900";
+const toolbarButtonClass =
+  "px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-zinc-800";
+
 type ArchitectureCanvasProps = {
-  sessionId: string;
   initialGraph: CanvasGraph;
+  readOnly?: boolean;
+  /** Called when the design changes, but not when the selection does. */
+  onChange?: (graph: CanvasGraph) => void;
 };
 
-type SaveStatus = "saved" | "saving" | "error";
-
-function Canvas({ sessionId, initialGraph }: ArchitectureCanvasProps) {
+function Canvas({
+  initialGraph,
+  readOnly = false,
+  onChange,
+}: ArchitectureCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<CanvasNode>(
     initialGraph.nodes,
   );
-  const [edges, setEdges, onEdgesChange] = useEdgesState(
+  const [edges, setEdges, onEdgesChange] = useEdgesState<CanvasEdge>(
     initialGraph.edges,
   );
-  const [selectedNodeId, setSelectedNodeId] = useState<string>();
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
-  const [saveError, setSaveError] = useState<string>();
-  const [historyState, setHistoryState] = useState({
+  const [history, setHistory] = useState(() => ({
+    entries: [serialize(initialGraph.nodes, initialGraph.edges)],
     index: 0,
-    length: 1,
-  });
-  const { screenToFlowPosition } = useReactFlow();
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  );
-  const historyRef = useRef<CanvasGraph[]>([initialGraph]);
-  const historyIndexRef = useRef(0);
-  const isRestoringHistoryRef = useRef(false);
+  }));
+  const { screenToFlowPosition, updateEdge, deleteElements, fitView } =
+    useReactFlow<CanvasNode, CanvasEdge>();
+  // Set while the "Draw arrow" tool is on. `from` is null until a start is picked.
+  const [arrow, setArrow] = useState<{ from: string | null } | null>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
 
-  const selectedNode = useMemo(
-    () => nodes.find((node) => node.id === selectedNodeId),
-    [nodes, selectedNodeId],
-  );
-
-  const onConnect = useCallback(
-    (connection: Connection) =>
-      setEdges((currentEdges) =>
-        addEdge(
-          {
-            ...connection,
-            id: `edge-${connection.source}-${connection.target}-${crypto.randomUUID()}`,
-          },
-          currentEdges,
-        ),
-      ),
-    [setEdges],
-  );
-
-  const onNodeClick: NodeMouseHandler<CanvasNode> = useCallback(
-    (_event, node) => setSelectedNodeId(node.id),
-    [],
-  );
-
-  const addShape = useCallback(
-    (shape: ShapeType, position?: { x: number; y: number }) => {
-      const id = `node-${crypto.randomUUID()}`;
-      const nextPosition = position ?? {
-        x: 120 + (nodes.length % 4) * 180,
-        y: 100 + (nodes.length % 3) * 140,
-      };
-
-      setNodes((currentNodes) => [
-        ...currentNodes,
-        {
-          id,
-          type: "shape",
-          position: nextPosition,
-          data: { shape, label: "Untitled" },
-          style: { width: 160, height: 100 },
-        },
-      ]);
-      setSelectedNodeId(id);
-    },
-    [nodes.length, setNodes],
-  );
-
-  const onDragStart = useCallback(
-    (event: React.DragEvent, shape: ShapeType) => {
-      event.dataTransfer.setData(
-        "application/system-design-shape",
-        shape,
-      );
-      event.dataTransfer.effectAllowed = "move";
-    },
-    [],
-  );
-
-  const onDrop = useCallback(
-    (event: React.DragEvent) => {
-      event.preventDefault();
-      const data = event.dataTransfer.getData(
-        "application/system-design-shape",
-      );
-
-      if (!data) {
-        return;
-      }
-
-      addShape(
-        data as ShapeType,
-        screenToFlowPosition({ x: event.clientX, y: event.clientY }),
-      );
-    },
-    [addShape, screenToFlowPosition],
-  );
-
-  const updateSelectedLabel = useCallback(
-    (label: string) => {
-      if (!selectedNodeId) {
-        return;
-      }
-
-      setNodes((currentNodes) =>
-        currentNodes.map((node) =>
-          node.id === selectedNodeId
-            ? { ...node, data: { ...node.data, label } }
-            : node,
-        ),
-      );
-    },
-    [selectedNodeId, setNodes],
-  );
-
-  const deleteSelectedNode = useCallback(() => {
-    if (!selectedNodeId) {
-      return;
-    }
-
-    setNodes((currentNodes) =>
-      currentNodes.filter((node) => node.id !== selectedNodeId),
-    );
-    setEdges((currentEdges) =>
-      currentEdges.filter(
-        (edge) =>
-          edge.source !== selectedNodeId && edge.target !== selectedNodeId,
-      ),
-    );
-    setSelectedNodeId(undefined);
-  }, [selectedNodeId, setEdges, setNodes]);
-
-  const undo = useCallback(() => {
-    if (historyIndexRef.current === 0) {
-      return;
-    }
-
-    historyIndexRef.current -= 1;
-    const graph = historyRef.current[historyIndexRef.current];
-    isRestoringHistoryRef.current = true;
-    setNodes(graph.nodes);
-    setEdges(graph.edges);
-    setSelectedNodeId(undefined);
-    setHistoryState({
-      index: historyIndexRef.current,
-      length: historyRef.current.length,
-    });
-  }, [setEdges, setNodes]);
-
-  const redo = useCallback(() => {
-    if (historyIndexRef.current >= historyRef.current.length - 1) {
-      return;
-    }
-
-    historyIndexRef.current += 1;
-    const graph = historyRef.current[historyIndexRef.current];
-    isRestoringHistoryRef.current = true;
-    setNodes(graph.nodes);
-    setEdges(graph.edges);
-    setSelectedNodeId(undefined);
-    setHistoryState({
-      index: historyIndexRef.current,
-      length: historyRef.current.length,
-    });
-  }, [setEdges, setNodes]);
+  const serialized = useMemo(() => serialize(nodes, edges), [nodes, edges]);
+  const reportedRef = useRef(serialized);
+  const hasUnrecordedChange = serialized !== history.entries[history.index];
+  const canUndo = history.index > 0 || hasUnrecordedChange;
+  const canRedo =
+    !hasUnrecordedChange && history.index < history.entries.length - 1;
 
   useEffect(() => {
-    if (isRestoringHistoryRef.current) {
-      isRestoringHistoryRef.current = false;
+    if (serialized === reportedRef.current) {
       return;
     }
 
-    const historyTimer = setTimeout(() => {
-      const currentGraph = { nodes, edges };
-      const history = historyRef.current;
-      const currentIndex = historyIndexRef.current;
-      const currentHistoryGraph = history[currentIndex];
+    reportedRef.current = serialized;
+    onChange?.(JSON.parse(serialized) as CanvasGraph);
+  }, [onChange, serialized]);
 
-      if (
-        JSON.stringify(currentHistoryGraph) === JSON.stringify(currentGraph)
-      ) {
-        return;
-      }
+  // Wait for a pause so a drag or a typed label is one undo step.
+  useEffect(() => {
+    if (!hasUnrecordedChange) {
+      return;
+    }
 
-      const nextHistory = history.slice(0, currentIndex + 1);
-      nextHistory.push(currentGraph);
-      historyRef.current = nextHistory;
-      historyIndexRef.current = nextHistory.length - 1;
-      setHistoryState({
-        index: historyIndexRef.current,
-        length: nextHistory.length,
+    const timer = setTimeout(() => {
+      setHistory(({ entries, index }) => {
+        const next = [...entries.slice(0, index + 1), serialized].slice(-100);
+        return { entries: next, index: next.length - 1 };
       });
     }, 300);
 
-    return () => clearTimeout(historyTimer);
-  }, [edges, nodes]);
+    return () => clearTimeout(timer);
+  }, [hasUnrecordedChange, serialized]);
+
+  const restore = useCallback(
+    (entry: string) => {
+      const graph = parseCanvasGraph(JSON.parse(entry));
+      // Without `measured`, React Flow forgets where the handles are and hides
+      // every edge until it measures the nodes again.
+      setNodes(
+        graph.nodes.map((node) => ({
+          ...node,
+          measured: { width: node.width, height: node.height },
+        })),
+      );
+      setEdges(graph.edges);
+    },
+    [setEdges, setNodes],
+  );
+
+  const undo = useCallback(() => {
+    if (hasUnrecordedChange) {
+      const kept = history.entries.slice(0, history.index + 1);
+      setHistory({ entries: [...kept, serialized], index: history.index });
+      restore(kept[history.index]);
+    } else if (history.index > 0) {
+      setHistory({ ...history, index: history.index - 1 });
+      restore(history.entries[history.index - 1]);
+    }
+  }, [hasUnrecordedChange, history, restore, serialized]);
+
+  const redo = useCallback(() => {
+    if (canRedo) {
+      setHistory({ ...history, index: history.index + 1 });
+      restore(history.entries[history.index + 1]);
+    }
+  }, [canRedo, history, restore]);
+
+  const selectedNodes = nodes.filter((node) => node.selected);
+  const selectedEdges = edges.filter((edge) => edge.selected);
+  const selectedNode =
+    selectedNodes.length === 1 ? selectedNodes[0] : undefined;
+  const selectedEdge =
+    selectedNodes.length === 0 && selectedEdges.length === 1
+      ? selectedEdges[0]
+      : undefined;
+
+  const duplicateSelection = useCallback(() => {
+    setNodes((current) => {
+      const copies = current
+        .filter((node) => node.selected)
+        .map((node) => ({
+          ...node,
+          id: `node-${crypto.randomUUID()}`,
+          position: { x: node.position.x + 32, y: node.position.y + 32 },
+        }));
+
+      return copies.length === 0
+        ? current
+        : [
+            ...current.map((node) => ({ ...node, selected: false })),
+            ...copies,
+          ];
+    });
+  }, [setNodes]);
 
   useEffect(() => {
-    clearTimeout(saveTimer.current);
+    if (readOnly) {
+      return;
+    }
 
-    saveTimer.current = setTimeout(async () => {
-      setSaveStatus("saving");
-      setSaveError(undefined);
-
-      try {
-        await saveCanvasSnapshot(sessionId, { nodes, edges });
-        setSaveStatus("saved");
-      } catch (error) {
-        console.error("Canvas autosave failed", error);
-        setSaveStatus("error");
-        setSaveError("Autosave failed. Your latest changes are not saved.");
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setArrow(null);
+        return;
       }
-    }, 800);
 
-    return () => clearTimeout(saveTimer.current);
-  }, [edges, nodes, sessionId]);
+      if (!(event.metaKey || event.ctrlKey) || isTyping(event.target)) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+
+      if (key === "z") {
+        event.preventDefault();
+        if (event.shiftKey) {
+          redo();
+        } else {
+          undo();
+        }
+      } else if (key === "y") {
+        event.preventDefault();
+        redo();
+      } else if (key === "d") {
+        event.preventDefault();
+        duplicateSelection();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [duplicateSelection, readOnly, redo, undo]);
+
+  const addComponent = (
+    kind: ComponentKind | undefined,
+    shape: ShapeType,
+    point?: { x: number; y: number },
+  ) => {
+    let position: { x: number; y: number };
+    let isOutOfView = false;
+
+    if (point) {
+      const center = screenToFlowPosition(point);
+      position = {
+        x: center.x - defaultNodeSize.width / 2,
+        y: center.y - defaultNodeSize.height / 2,
+      };
+    } else {
+      const bounds = surfaceRef.current?.getBoundingClientRect();
+      const left = bounds?.left ?? 0;
+      const top = bounds?.top ?? 0;
+      // Stay clear of the toolbar, and of the details box on wide screens.
+      const start = screenToFlowPosition({ x: left + 20, y: top + 68 });
+      const end = screenToFlowPosition({
+        x: left + (bounds?.width ?? 0) - (window.innerWidth >= 1024 ? 250 : 20),
+        y: top + (bounds?.height ?? 0) - 20,
+      });
+      const spot = findFreeSpot(nodes, {
+        ...start,
+        width: end.x - start.x,
+        height: end.y - start.y,
+      });
+
+      isOutOfView = spot === null;
+      position = spot ?? {
+        x: Math.min(start.x, ...nodes.map((node) => node.position.x)),
+        y:
+          Math.max(
+            start.y,
+            ...nodes.map(
+              (node) =>
+                node.position.y + (node.height ?? defaultNodeSize.height),
+            ),
+          ) + 56,
+      };
+    }
+
+    const node = createNode(kind, shape, position);
+
+    setNodes((current) => [
+      ...current.map((item) => ({ ...item, selected: false })),
+      { ...node, selected: true },
+    ]);
+    setEdges((current) => current.map((edge) => ({ ...edge, selected: false })));
+
+    if (isOutOfView) {
+      requestAnimationFrame(() => fitView(fitOptions));
+    }
+  };
+
+  const onDrop = (event: React.DragEvent) => {
+    const [kind, shape] = event.dataTransfer.getData(DRAG_TYPE).split("|");
+
+    if (!shape) {
+      return;
+    }
+
+    event.preventDefault();
+    addComponent((kind || undefined) as ComponentKind | undefined, shape as ShapeType, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+  };
+
+  const onConnect = (connection: Connection) =>
+    setEdges((current) =>
+      addEdge<CanvasEdge>(
+        {
+          ...connection,
+          id: `edge-${crypto.randomUUID()}`,
+          label: "",
+          data: { async: false },
+        },
+        current,
+      ),
+    );
+
+  const pickArrowEnd = (node: CanvasNode) => {
+    if (!arrow || arrow.from === node.id) {
+      return;
+    }
+
+    const source = nodes.find(({ id }) => id === arrow.from);
+
+    if (!source) {
+      setArrow({ from: node.id });
+      return;
+    }
+
+    // Select the new arrow, so its label field opens right away.
+    setNodes((current) =>
+      current.map((item) => ({ ...item, selected: false })),
+    );
+    setEdges((current) => [
+      ...current.map((edge) => ({ ...edge, selected: false })),
+      {
+        ...createEdge(source.id, node.id, ""),
+        ...facingHandles(source, node),
+        selected: true,
+      },
+    ]);
+    setArrow(null);
+  };
+
+  const updateSelectedNode = (data: Partial<CanvasNode["data"]>) =>
+    setNodes((current) =>
+      current.map((node) =>
+        node.id === selectedNode?.id
+          ? { ...node, data: { ...node.data, ...data } }
+          : node,
+      ),
+    );
+
+  const styledEdges = useMemo(
+    () =>
+      edges.map((edge) => ({
+        ...edge,
+        markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18, color: edgeColor },
+        style: {
+          stroke: edge.selected ? defaultShapeColor : edgeColor,
+          strokeWidth: edge.selected ? 2.5 : 1.5,
+          strokeDasharray: edge.data?.async ? "6 5" : undefined,
+        },
+      })),
+    [edges],
+  );
+
+  const paletteItem = (
+    key: string,
+    label: string,
+    kind: ComponentKind | undefined,
+    shape: ShapeType,
+  ) => (
+    <button
+      key={key}
+      type="button"
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.setData(DRAG_TYPE, `${kind ?? ""}|${shape}`);
+        event.dataTransfer.effectAllowed = "move";
+      }}
+      onClick={() => addComponent(kind, shape)}
+      className="flex shrink-0 cursor-grab items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+    >
+      <span className="relative block h-5 w-7 shrink-0">
+        <ShapeBody
+          shape={shape}
+          color={kind ? componentKinds[kind].color : defaultShapeColor}
+        />
+      </span>
+      {label}
+    </button>
+  );
 
   return (
-    <div className="grid min-h-[calc(100vh-9rem)] overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 lg:grid-cols-[15rem_1fr_14rem]">
-      <aside className="border-b border-zinc-200 p-4 dark:border-zinc-800 lg:border-b-0 lg:border-r">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-          Shapes
-        </p>
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          {shapes.map((shape) => (
-            <button
-              key={shape.shape}
-              type="button"
-              draggable
-              onDragStart={(event) =>
-                onDragStart(event, shape.shape)
-              }
-              onClick={() =>
-                addShape(shape.shape)
-              }
-              aria-label={shapeLabels[shape.shape]}
-              title={shapeLabels[shape.shape]}
-              className="flex min-h-24 cursor-grab items-center justify-center rounded-lg border border-zinc-300 p-3 hover:border-blue-400 dark:border-zinc-700"
-            >
-              <ShapePreview shape={shape.shape} />
-            </button>
-          ))}
-        </div>
-      </aside>
+    <div className="flex h-full min-h-0 flex-col lg:flex-row">
+      {!readOnly && (
+        <aside
+          aria-label="Components"
+          className="flex shrink-0 gap-0.5 overflow-auto border-b border-zinc-200 p-2 dark:border-zinc-800 lg:w-44 lg:flex-col lg:border-b-0 lg:border-r"
+        >
+          {kinds.map((kind) =>
+            paletteItem(
+              kind,
+              componentKinds[kind].label,
+              kind,
+              componentKinds[kind].shape,
+            ),
+          )}
+          <details className="shrink-0 lg:mt-1">
+            <summary className="cursor-pointer rounded-lg px-2 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800">
+              Basic shapes
+            </summary>
+            <div className="flex lg:flex-col">
+              {shapeTypes.map((shape) =>
+                paletteItem(shape, shapeLabels[shape], undefined, shape),
+              )}
+            </div>
+          </details>
+        </aside>
+      )}
 
-      <section
-        className="relative min-h-[32rem]"
+      <div
+        ref={surfaceRef}
+        className="relative min-h-0 min-w-0 flex-1"
         onDragOver={(event) => event.preventDefault()}
         onDrop={onDrop}
       >
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          onNodeClick={onNodeClick}
-          fitView
-          deleteKeyCode={["Delete", "Backspace"]}
-          proOptions={{ hideAttribution: true }}
+        <CanvasModeContext
+          value={{ readOnly, arrowFrom: arrow?.from ?? null }}
         >
-          <Background />
-          <Controls />
-          <MiniMap pannable zoomable />
-        </ReactFlow>
-        <div className="absolute left-4 top-4 flex items-center gap-2">
-          <div className="flex overflow-hidden rounded-lg border border-zinc-200 bg-white shadow dark:border-zinc-700 dark:bg-zinc-900">
+          <ReactFlow
+            nodes={nodes}
+            edges={styledEdges}
+            nodeTypes={nodeTypes}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onNodeClick={(_event, node) => pickArrowEnd(node)}
+            connectOnClick={!arrow}
+            connectionRadius={36}
+            connectionLineStyle={{ stroke: defaultShapeColor, strokeWidth: 2 }}
+            connectionMode={ConnectionMode.Loose}
+            fitView
+            fitViewOptions={fitOptions}
+            minZoom={0.2}
+            zoomOnDoubleClick={false}
+            preventScrolling={!readOnly}
+            nodesDraggable={!readOnly && !arrow}
+            nodesConnectable={!readOnly}
+            elementsSelectable={!readOnly && !arrow}
+            deleteKeyCode={readOnly ? null : ["Delete", "Backspace"]}
+            proOptions={{ hideAttribution: true }}
+          >
+            <Background gap={20} />
+            <Controls showInteractive={false} fitViewOptions={fitOptions} />
+          </ReactFlow>
+        </CanvasModeContext>
+
+        {!readOnly && (
+          <div className="absolute left-3 top-3 flex divide-x divide-zinc-200 overflow-hidden rounded-lg border border-zinc-200 bg-white dark:divide-zinc-700 dark:border-zinc-700 dark:bg-zinc-900">
             <button
               type="button"
               onClick={undo}
-              disabled={historyState.index === 0}
-              className="px-3 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40"
+              disabled={!canUndo}
+              className={toolbarButtonClass}
             >
               Undo
             </button>
             <button
               type="button"
               onClick={redo}
-              disabled={historyState.index >= historyState.length - 1}
-              className="border-l border-zinc-200 px-3 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700"
+              disabled={!canRedo}
+              className={toolbarButtonClass}
             >
               Redo
             </button>
-          </div>
-          <div className="rounded-full bg-white px-3 py-1.5 text-xs font-medium shadow dark:bg-zinc-900">
-            {saveStatus === "saving" && "Saving..."}
-            {saveStatus === "saved" && "Saved"}
-            {saveStatus === "error" && "Save failed"}
-          </div>
-        </div>
-        {saveError && (
-          <p role="alert" className="absolute bottom-4 left-4 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950 dark:text-red-300">
-            {saveError}
-          </p>
-        )}
-      </section>
-
-      <aside className="border-t border-zinc-200 p-4 dark:border-zinc-800 lg:border-l lg:border-t-0">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-          Properties
-        </p>
-        {selectedNode ? (
-          <div className="mt-4 grid gap-4">
-            <label className="grid gap-2 text-sm font-medium">
-              Label
-              <input
-                value={selectedNode.data.label}
-                onChange={(event) => updateSelectedLabel(event.target.value)}
-                className="rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
-              />
-            </label>
-            <label className="grid gap-2 text-sm font-medium">
-              Shape
-              <select
-                value={selectedNode.data.shape}
-                onChange={(event) => {
-                  const shape = event.target.value as ShapeType;
-                  setNodes((currentNodes) =>
-                    currentNodes.map((node) =>
-                      node.id === selectedNodeId
-                        ? {
-                            ...node,
-                            data: { ...node.data, shape },
-                          }
-                        : node,
-                    ),
-                  );
-                }}
-                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950"
-              >
-                {shapes.map((shape) => (
-                  <option key={shape.shape} value={shape.shape}>
-                    {shapeLabels[shape.shape]}
-                  </option>
-                ))}
-              </select>
-            </label>
             <button
               type="button"
-              onClick={deleteSelectedNode}
-              className="rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
+              aria-pressed={arrow !== null}
+              disabled={nodes.length < 2}
+              title={
+                nodes.length < 2 ? "Add two components first" : undefined
+              }
+              onClick={() => setArrow(arrow ? null : { from: null })}
+              className={`flex items-center gap-1.5 ${
+                arrow
+                  ? "bg-blue-600 px-3 py-1.5 text-sm font-medium text-white"
+                  : toolbarButtonClass
+              }`}
             >
-              Delete component
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                className="h-4 w-4 fill-none stroke-current stroke-[1.5]"
+              >
+                <path d="M2 8H13M9 4L13 8L9 12" />
+              </svg>
+              Draw arrow
             </button>
           </div>
-        ) : (
-          <p className="mt-4 text-sm leading-6 text-zinc-500">
-            Select a component to edit its label or remove it.
+        )}
+
+        {arrow && (
+          <p
+            role="status"
+            className="pointer-events-none absolute inset-x-0 bottom-5 mx-auto w-fit rounded-lg bg-zinc-900 px-3 py-2 text-sm text-white dark:bg-white dark:text-zinc-950"
+          >
+            {arrow.from
+              ? "Now click the component it points to"
+              : "Click the component the arrow starts from"}
           </p>
         )}
-      </aside>
+
+        {nodes.length === 0 && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+            <div className="max-w-xs text-center">
+              <p className="font-medium">
+                {readOnly ? "No diagram in this session" : "Start your diagram"}
+              </p>
+              {!readOnly && (
+                <>
+                  <p className="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+                    Add components from the list, then use Draw arrow to
+                    connect them.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const graph = starterGraph();
+                      setNodes(graph.nodes);
+                      setEdges(graph.edges);
+                      requestAnimationFrame(() =>
+                        fitView(fitOptions),
+                      );
+                    }}
+                    className="pointer-events-auto mt-4 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium hover:border-blue-500 dark:border-zinc-700 dark:bg-zinc-900"
+                  >
+                    Add client, service, and database
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {!readOnly && !arrow && (selectedNode || selectedEdge) && (
+          <div className="absolute inset-x-3 bottom-3 grid grid-cols-2 gap-3 lg:grid-cols-1 lg:bottom-auto lg:left-auto lg:top-3 lg:w-56 rounded-xl border border-zinc-200 bg-white p-3 shadow-lg shadow-zinc-950/5 dark:border-zinc-700 dark:bg-zinc-900">
+            {selectedNode && (
+              <>
+                <label className="col-span-full grid gap-1.5 text-sm font-medium">
+                  Name
+                  <input
+                    value={selectedNode.data.label}
+                    onChange={(event) =>
+                      updateSelectedNode({ label: event.target.value })
+                    }
+                    className={fieldClass}
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm font-medium">
+                  Type
+                  <select
+                    value={selectedNode.data.kind ?? ""}
+                    onChange={(event) => {
+                      const kind = (event.target.value || undefined) as
+                        | ComponentKind
+                        | undefined;
+                      const oldKind = selectedNode.data.kind;
+                      const hasDefaultName =
+                        oldKind &&
+                        selectedNode.data.label ===
+                          componentKinds[oldKind].label;
+
+                      updateSelectedNode({
+                        kind,
+                        ...(kind ? { shape: componentKinds[kind].shape } : {}),
+                        ...(kind && hasDefaultName
+                          ? { label: componentKinds[kind].label }
+                          : {}),
+                      });
+                    }}
+                    className={fieldClass}
+                  >
+                    <option value="">Plain shape</option>
+                    {kinds.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {componentKinds[kind].label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1.5 text-sm font-medium">
+                  Shape
+                  <select
+                    value={selectedNode.data.shape}
+                    onChange={(event) =>
+                      updateSelectedNode({
+                        shape: event.target.value as ShapeType,
+                      })
+                    }
+                    className={fieldClass}
+                  >
+                    {shapeTypes.map((shape) => (
+                      <option key={shape} value={shape}>
+                        {shapeLabels[shape]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+            {selectedEdge && (
+              <>
+                <label className="col-span-full grid gap-1.5 text-sm font-medium">
+                  What does it carry?
+                  <input
+                    value={String(selectedEdge.label ?? "")}
+                    placeholder="For example, write event"
+                    onChange={(event) =>
+                      updateEdge(selectedEdge.id, { label: event.target.value })
+                    }
+                    className={fieldClass}
+                  />
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={selectedEdge.data?.async ?? false}
+                    onChange={(event) =>
+                      updateEdge(selectedEdge.id, {
+                        data: { async: event.target.checked },
+                      })
+                    }
+                    className="h-4 w-4 accent-blue-600"
+                  />
+                  Asynchronous
+                </label>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                deleteElements({ nodes: selectedNodes, edges: selectedEdges })
+              }
+              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-red-700 last:odd:col-span-full hover:border-red-400 hover:bg-red-50 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950"
+            >
+              Delete
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

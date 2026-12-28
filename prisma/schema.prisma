@@ -103,6 +103,12 @@ model PracticeSession {
   status    PracticeSessionStatus @default(IN_PROGRESS)
   startedAt DateTime              @default(now())
   endedAt   DateTime?
+  /// Time spent with the practice room open and the timer running.
+  activeSeconds Int               @default(0)
+  /// Notes keyed by interview stage. See src/lib/interview.ts.
+  notes         Json?
+  /// Self-assigned scores and takeaway. See src/lib/interview.ts.
+  selfReview    Json?
   createdAt DateTime              @default(now())
   updatedAt DateTime              @updatedAt
 

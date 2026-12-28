@@ -13,8 +13,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "System Design Arena",
-  description: "Practice and review system design interview problems.",
+  title: {
+    default: "System Design Arena",
+    template: "%s | System Design Arena",
+  },
+  description:
+    "Practice system design interviews with a timer, a diagram canvas, and an honest self-review.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -3,8 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { prisma } from "@/lib/prisma";
-
-const DEMO_USER_EMAIL = "demo@system-design-arena.local";
+import { getCurrentUser } from "@/lib/sessions";
 
 export async function createPracticeSession(formData: FormData) {
   const problemId = formData.get("problemId");
@@ -13,15 +12,7 @@ export async function createPracticeSession(formData: FormData) {
     throw new Error("A problem ID is required.");
   }
 
-  const user = await prisma.user.upsert({
-    where: { email: DEMO_USER_EMAIL },
-    update: {},
-    create: {
-      email: DEMO_USER_EMAIL,
-      name: "Demo user",
-    },
-  });
-
+  const user = await getCurrentUser();
   const session = await prisma.practiceSession.create({
     data: {
       userId: user.id,

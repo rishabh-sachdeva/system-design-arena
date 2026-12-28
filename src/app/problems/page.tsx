@@ -1,7 +1,20 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
-import { difficultyOptions, parseDifficulty, parseTopic, topicOptions } from "@/lib/problem-options";
+import { ListLoading } from "@/components/list-loading";
+import { SiteHeader } from "@/components/site-header";
+import { mutedText, pageShell } from "@/components/ui";
+import {
+  difficultyOptions,
+  parseDifficulty,
+  parseTopic,
+  topicOptions,
+} from "@/lib/problem-options";
 import { getProblems } from "@/lib/problems";
+import { getSessions } from "@/lib/sessions";
+
+export const metadata: Metadata = { title: "Problems" };
 
 type ProblemsPageProps = {
   searchParams: Promise<{
@@ -10,105 +23,164 @@ type ProblemsPageProps = {
   }>;
 };
 
-export default async function ProblemsPage({
-  searchParams,
-}: ProblemsPageProps) {
+function FilterRow({
+  label,
+  options,
+  selected,
+  hrefFor,
+}: {
+  label: string;
+  options: readonly { value: string; label: string }[];
+  selected: string;
+  hrefFor: (value: string) => string;
+}) {
+  return (
+    <nav aria-label={label} className="flex flex-wrap gap-1.5">
+      {options.map((option) => {
+        const isSelected = option.value === selected;
+
+        return (
+          <Link
+            key={option.value}
+            href={hrefFor(option.value)}
+            aria-current={isSelected ? "true" : undefined}
+            className={`rounded-full px-3 py-1.5 text-sm ${
+              isSelected
+                ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
+                : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            }`}
+          >
+            {option.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+async function ProblemList({ searchParams }: ProblemsPageProps) {
   const params = await searchParams;
   const difficulty = parseDifficulty(params.difficulty);
   const topic = parseTopic(params.topic);
-  const problems = await getProblems({ difficulty, topic });
+  const [problems, sessions] = await Promise.all([
+    getProblems({ difficulty, topic }),
+    getSessions(),
+  ]);
+
+  const hrefFor = (next: { difficulty?: string; topic?: string }) => {
+    const query = new URLSearchParams();
+
+    for (const [key, value] of Object.entries({ difficulty, topic, ...next })) {
+      if (value && value !== "ALL") {
+        query.set(key, value);
+      }
+    }
+
+    return query.size > 0 ? `/problems?${query}` : "/problems";
+  };
+
+  const progressFor = (problemId: string) => {
+    const mine = sessions.filter(({ problem }) => problem.id === problemId);
+    const scores = mine.flatMap(({ score }) => (score === null ? [] : score));
+
+    if (mine.some(({ status }) => status === "IN_PROGRESS")) {
+      return "In progress";
+    }
+
+    if (scores.length > 0) {
+      return `Best score ${Math.max(...scores)}`;
+    }
+
+    return mine.length > 0 ? "Finished" : null;
+  };
 
   return (
-    <main className="min-h-screen px-6 py-12 sm:px-10 lg:px-16">
-      <div className="mx-auto max-w-6xl">
-        <Link
-          href="/"
-          className="text-sm font-medium text-blue-600 hover:text-blue-700"
-        >
-          System Design Arena
-        </Link>
-        <div className="mt-8 flex flex-col gap-6 border-b border-zinc-200 pb-8 dark:border-zinc-800 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-blue-600">
-              Practice library
-            </p>
-            <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
-              Choose a system design problem
-            </h1>
-          </div>
-          <p className="max-w-md text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-            Start with the requirements, make your architecture decisions, and
-            review the result.
-          </p>
-        </div>
-
-        <form className="mt-8 grid gap-4 sm:grid-cols-2" method="get">
-          <label className="grid gap-2 text-sm font-medium">
-            Difficulty
-            <select
-              name="difficulty"
-              defaultValue={difficulty ?? "ALL"}
-              className="rounded-lg border border-zinc-300 bg-white px-3 py-2.5 dark:border-zinc-700 dark:bg-zinc-950"
-            >
-              {difficultyOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-2 text-sm font-medium">
-            Topic
-            <select
-              name="topic"
-              defaultValue={topic ?? "ALL"}
-              className="rounded-lg border border-zinc-300 bg-white px-3 py-2.5 dark:border-zinc-700 dark:bg-zinc-950"
-            >
-              {topicOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="submit"
-            className="w-fit rounded-lg bg-zinc-950 px-4 py-2.5 text-sm font-medium text-white dark:bg-white dark:text-zinc-950"
-          >
-            Apply filters
-          </button>
-        </form>
-
-        <section className="mt-10 grid gap-5 md:grid-cols-2">
-          {problems.map((problem) => (
-            <Link
-              key={problem.id}
-              href={`/problems/${problem.slug}`}
-              className="rounded-2xl border border-zinc-200 p-6 transition hover:border-blue-400 hover:shadow-sm dark:border-zinc-800"
-            >
-              <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-zinc-500">
-                <span>{problem.difficulty.toLowerCase()}</span>
-                <span aria-hidden="true">·</span>
-                <span>{problem.topic.toLowerCase().replaceAll("_", " ")}</span>
-                <span aria-hidden="true">·</span>
-                <span>{problem.estimatedMinutes} min</span>
-              </div>
-              <h2 className="mt-4 text-2xl font-semibold">{problem.title}</h2>
-              <p className="mt-3 leading-7 text-zinc-600 dark:text-zinc-400">
-                {problem.description}
-              </p>
-              <span className="mt-6 inline-block text-sm font-medium text-blue-600">
-                View problem →
-              </span>
-            </Link>
-          ))}
-          {problems.length === 0 && (
-            <p className="rounded-xl border border-dashed border-zinc-300 p-8 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400">
-              No problems match these filters.
-            </p>
-          )}
-        </section>
+    <>
+      <div className="mt-7 grid gap-2">
+        <FilterRow
+          label="Difficulty"
+          options={difficultyOptions}
+          selected={difficulty ?? "ALL"}
+          hrefFor={(value) => hrefFor({ difficulty: value })}
+        />
+        <FilterRow
+          label="Topic"
+          options={topicOptions}
+          selected={topic ?? "ALL"}
+          hrefFor={(value) => hrefFor({ topic: value })}
+        />
       </div>
-    </main>
+
+      {problems.length === 0 ? (
+        <p className={`mt-10 ${mutedText}`}>
+          No problems match both filters.{" "}
+          <Link
+            href="/problems"
+            className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+          >
+            Show all problems
+          </Link>
+        </p>
+      ) : (
+        <ul className="mt-8 divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+          {problems.map((problem) => {
+            const progress = progressFor(problem.id);
+
+            return (
+              <li key={problem.id}>
+                <Link
+                  href={`/problems/${problem.slug}`}
+                  className="group grid gap-x-8 gap-y-1 py-5 sm:grid-cols-[1fr_auto]"
+                >
+                  <span>
+                    <span className="text-lg font-semibold group-hover:text-blue-700 dark:group-hover:text-blue-400">
+                      {problem.title}
+                    </span>
+                    <span
+                      className={`mt-1 block max-w-2xl leading-7 ${mutedText}`}
+                    >
+                      {problem.description}
+                    </span>
+                  </span>
+                  <span
+                    className={`text-sm leading-7 sm:text-right ${mutedText}`}
+                  >
+                    <span className="block">
+                      {
+                        difficultyOptions.find(
+                          ({ value }) => value === problem.difficulty,
+                        )?.label
+                      }
+                      , {problem.estimatedMinutes} min
+                    </span>
+                    {progress && (
+                      <span className="block font-medium text-blue-700 dark:text-blue-400">
+                        {progress}
+                      </span>
+                    )}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export default function ProblemsPage({ searchParams }: ProblemsPageProps) {
+  return (
+    <>
+      <SiteHeader />
+      <main className={pageShell}>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          Choose a problem
+        </h1>
+        <Suspense fallback={<ListLoading />}>
+          <ProblemList searchParams={searchParams} />
+        </Suspense>
+      </main>
+    </>
   );
 }

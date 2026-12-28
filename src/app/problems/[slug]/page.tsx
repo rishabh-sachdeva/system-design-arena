@@ -1,14 +1,29 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { createPracticeSession } from "@/app/problems/actions";
+import { ListLoading } from "@/components/list-loading";
+import { SessionList } from "@/components/session-list";
+import { SiteHeader } from "@/components/site-header";
+import {
+  mutedText,
+  pageShell,
+  primaryButton,
+  secondaryButton,
+} from "@/components/ui";
+import { difficultyOptions, topicOptions } from "@/lib/problem-options";
 import { getProblemBySlug } from "@/lib/problems";
+import { getSessions } from "@/lib/sessions";
+
+export const metadata: Metadata = { title: "Problem" };
 
 type ProblemPageProps = {
   params: Promise<{ slug: string }>;
 };
 
-export default async function ProblemPage({ params }: ProblemPageProps) {
+async function ProblemDetail({ params }: ProblemPageProps) {
   const { slug } = await params;
   const problem = await getProblemBySlug(slug);
 
@@ -16,86 +31,90 @@ export default async function ProblemPage({ params }: ProblemPageProps) {
     notFound();
   }
 
+  const sessions = await getSessions(problem.id);
+  const openSession = sessions.find(({ status }) => status === "IN_PROGRESS");
+  const difficulty = difficultyOptions.find(
+    ({ value }) => value === problem.difficulty,
+  );
+  const topic = topicOptions.find(({ value }) => value === problem.topic);
+
   return (
-    <main className="min-h-screen px-6 py-12 sm:px-10 lg:px-16">
-      <div className="mx-auto max-w-5xl">
-        <Link
-          href="/problems"
-          className="text-sm font-medium text-blue-600 hover:text-blue-700"
-        >
-          ← All problems
-        </Link>
+    <>
+      <h1 className="mt-5 text-3xl font-semibold tracking-tight sm:text-4xl">
+        {problem.title}
+      </h1>
+      <p className="mt-4 max-w-2xl text-lg leading-8">{problem.description}</p>
+      <p className={`mt-3 text-sm ${mutedText}`}>
+        {difficulty?.label}, {topic?.label.toLowerCase()},{" "}
+        {problem.estimatedMinutes} minutes
+      </p>
 
-        <header className="mt-8 border-b border-zinc-200 pb-8 dark:border-zinc-800">
-          <div className="flex flex-wrap gap-3 text-xs font-medium uppercase tracking-wider text-zinc-500">
-            <span>{problem.difficulty.toLowerCase()}</span>
-            <span>{problem.topic.toLowerCase().replaceAll("_", " ")}</span>
-            <span>{problem.estimatedMinutes} minutes</span>
-          </div>
-          <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
-            {problem.title}
-          </h1>
-          <p className="mt-5 max-w-3xl text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            {problem.description}
+      <div className="mt-7 flex flex-wrap items-center gap-3">
+        {openSession && (
+          <Link href={`/practice/${openSession.id}`} className={primaryButton}>
+            Resume your session
+          </Link>
+        )}
+        <form action={createPracticeSession}>
+          <input type="hidden" name="problemId" value={problem.id} />
+          <button
+            type="submit"
+            className={openSession ? secondaryButton : primaryButton}
+          >
+            {openSession ? "Start a new one" : "Start the interview"}
+          </button>
+        </form>
+        {!openSession && (
+          <p className={`text-sm ${mutedText}`}>
+            The clock starts right away. You can pause it.
           </p>
-          <form action={createPracticeSession} className="mt-8">
-            <input type="hidden" name="problemId" value={problem.id} />
-            <button
-              type="submit"
-              className="rounded-lg bg-blue-600 px-5 py-3 text-sm font-medium text-white hover:bg-blue-700"
-            >
-              Start practice
-            </button>
-          </form>
-        </header>
+        )}
+      </div>
 
-        <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_0.75fr]">
-          <section>
-            <h2 className="text-2xl font-semibold">Requirements</h2>
-            <ul className="mt-5 grid gap-3">
-              {problem.requirements.map((requirement) => (
-                <li
-                  key={requirement.id}
-                  className="rounded-xl border border-zinc-200 p-4 leading-7 dark:border-zinc-800"
-                >
-                  {requirement.text}
-                </li>
-              ))}
-            </ul>
-
-            <h2 className="mt-10 text-2xl font-semibold">Constraints</h2>
-            <ul className="mt-5 grid gap-3">
-              {problem.constraints.map((constraint) => (
-                <li
-                  key={constraint.id}
-                  className="rounded-xl border border-zinc-200 p-4 leading-7 dark:border-zinc-800"
-                >
-                  {constraint.text}
-                </li>
+      <div className="mt-12 grid gap-10 sm:grid-cols-2">
+        {[
+          { title: "Requirements", items: problem.requirements },
+          { title: "Constraints", items: problem.constraints },
+        ].map(({ title, items }) => (
+          <section key={title}>
+            <h2 className="text-lg font-semibold">{title}</h2>
+            <ul className="mt-3 grid list-disc gap-2 pl-5 leading-7 marker:text-zinc-400">
+              {items.map((item) => (
+                <li key={item.id}>{item.text}</li>
               ))}
             </ul>
           </section>
-
-          <aside>
-            <h2 className="text-2xl font-semibold">Hints</h2>
-            <div className="mt-5 grid gap-4">
-              {problem.hints.map((hint, index) => (
-                <details
-                  key={hint.id}
-                  className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
-                >
-                  <summary className="cursor-pointer font-medium">
-                    Hint {index + 1}
-                  </summary>
-                  <p className="mt-3 leading-7 text-zinc-600 dark:text-zinc-400">
-                    {hint.text}
-                  </p>
-                </details>
-              ))}
-            </div>
-          </aside>
-        </div>
+        ))}
       </div>
-    </main>
+      <p className={`mt-8 text-sm ${mutedText}`}>
+        Hints are available during the interview if you get stuck.
+      </p>
+
+      {sessions.length > 0 && (
+        <section className="mt-12">
+          <h2 className="mb-3 text-lg font-semibold">Your sessions</h2>
+          <SessionList sessions={sessions} />
+        </section>
+      )}
+    </>
+  );
+}
+
+export default function ProblemPage({ params }: ProblemPageProps) {
+  return (
+    <>
+      <SiteHeader />
+      <main className={pageShell}>
+        <Link
+          href="/problems"
+          className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-400"
+        >
+          All problems
+        </Link>
+        <Suspense fallback={<ListLoading />}>
+          <ProblemDetail params={params} />
+        </Suspense>
+      </main>
+    </>
   );
 }
