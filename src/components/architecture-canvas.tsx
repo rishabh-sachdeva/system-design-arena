@@ -4,13 +4,17 @@ import {
   addEdge,
   Background,
   Controls,
+  Handle,
   MiniMap,
+  NodeResizer,
+  Position,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
   useNodesState,
   useReactFlow,
   type Connection,
+  type NodeProps,
   type NodeMouseHandler,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -23,18 +27,66 @@ import {
 } from "react";
 
 import { saveCanvasSnapshot } from "@/app/practice/actions";
-import type { CanvasGraph, CanvasNode } from "@/lib/canvas";
+import type {
+  CanvasGraph,
+  CanvasNode,
+  ShapeType,
+} from "@/lib/canvas";
 
-const components = [
-  { kind: "client", label: "Client" },
-  { kind: "gateway", label: "API Gateway" },
-  { kind: "service", label: "Service" },
-  { kind: "database", label: "Database" },
-  { kind: "cache", label: "Cache" },
-  { kind: "queue", label: "Queue" },
-  { kind: "object-storage", label: "Object Storage" },
-  { kind: "cdn", label: "CDN" },
+const shapes = [
+  { shape: "rectangle", label: "Rectangle" },
+  { shape: "circle", label: "Circle" },
+  { shape: "database", label: "Database cylinder" },
+  { shape: "rhombus", label: "Rhombus" },
 ] as const;
+
+const shapeLabels: Record<ShapeType, string> = {
+  rectangle: "Rectangle",
+  circle: "Circle",
+  database: "Database cylinder",
+  rhombus: "Rhombus",
+};
+
+function ShapeNode({ data, selected }: NodeProps<CanvasNode>) {
+  const shapeStyle =
+    data.shape === "circle"
+      ? {
+          borderRadius: "50%",
+        }
+      : data.shape === "database"
+        ? {
+            borderRadius: "50% / 12%",
+          }
+        : data.shape === "rhombus"
+          ? {
+              clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
+            }
+          : {
+              borderRadius: 8,
+            };
+
+  return (
+    <>
+      <NodeResizer
+        color="#2563eb"
+        isVisible={selected}
+        minWidth={80}
+        minHeight={60}
+        keepAspectRatio={data.shape === "circle"}
+      />
+      <Handle type="target" position={Position.Left} />
+      <div
+        className="flex h-full w-full items-center justify-center border-2 border-blue-500 bg-blue-50 px-3 text-center text-sm font-medium text-zinc-900 dark:bg-blue-950 dark:text-zinc-100"
+        style={shapeStyle}
+      >
+        {data.label || "Untitled"}
+      </div>
+      <Handle type="source" position={Position.Right} />
+    </>
+  );
+}
+
+const nodeTypes = { shape: ShapeNode };
 
 type ArchitectureCanvasProps = {
   sessionId: string;
@@ -89,8 +141,8 @@ function Canvas({ sessionId, initialGraph }: ArchitectureCanvasProps) {
     [],
   );
 
-  const addComponent = useCallback(
-    (kind: string, label: string, position?: { x: number; y: number }) => {
+  const addShape = useCallback(
+    (shape: ShapeType, position?: { x: number; y: number }) => {
       const id = `node-${crypto.randomUUID()}`;
       const nextPosition = position ?? {
         x: 120 + (nodes.length % 4) * 180,
@@ -101,9 +153,10 @@ function Canvas({ sessionId, initialGraph }: ArchitectureCanvasProps) {
         ...currentNodes,
         {
           id,
-          type: "default",
+          type: "shape",
           position: nextPosition,
-          data: { kind, label },
+          data: { shape, label: "Untitled" },
+          style: { width: 160, height: 100 },
         },
       ]);
       setSelectedNodeId(id);
@@ -112,10 +165,10 @@ function Canvas({ sessionId, initialGraph }: ArchitectureCanvasProps) {
   );
 
   const onDragStart = useCallback(
-    (event: React.DragEvent, kind: string, label: string) => {
+    (event: React.DragEvent, shape: ShapeType) => {
       event.dataTransfer.setData(
-        "application/system-design-component",
-        JSON.stringify({ kind, label }),
+        "application/system-design-shape",
+        shape,
       );
       event.dataTransfer.effectAllowed = "move";
     },
@@ -126,21 +179,19 @@ function Canvas({ sessionId, initialGraph }: ArchitectureCanvasProps) {
     (event: React.DragEvent) => {
       event.preventDefault();
       const data = event.dataTransfer.getData(
-        "application/system-design-component",
+        "application/system-design-shape",
       );
 
       if (!data) {
         return;
       }
 
-      const component = JSON.parse(data) as { kind: string; label: string };
-      addComponent(
-        component.kind,
-        component.label,
+      addShape(
+        data as ShapeType,
         screenToFlowPosition({ x: event.clientX, y: event.clientY }),
       );
     },
-    [addComponent, screenToFlowPosition],
+    [addShape, screenToFlowPosition],
   );
 
   const updateSelectedLabel = useCallback(
@@ -266,23 +317,23 @@ function Canvas({ sessionId, initialGraph }: ArchitectureCanvasProps) {
     <div className="grid min-h-[calc(100vh-9rem)] overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950 lg:grid-cols-[15rem_1fr_14rem]">
       <aside className="border-b border-zinc-200 p-4 dark:border-zinc-800 lg:border-b-0 lg:border-r">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
-          Components
+          Shapes
         </p>
         <div className="mt-4 grid gap-2">
-          {components.map((component) => (
+          {shapes.map((shape) => (
             <button
-              key={component.kind}
+              key={shape.shape}
               type="button"
               draggable
               onDragStart={(event) =>
-                onDragStart(event, component.kind, component.label)
+                onDragStart(event, shape.shape)
               }
               onClick={() =>
-                addComponent(component.kind, component.label)
+                addShape(shape.shape)
               }
               className="cursor-grab rounded-lg border border-zinc-300 px-3 py-2 text-left text-sm font-medium hover:border-blue-400 dark:border-zinc-700"
             >
-              {component.label}
+              {shape.label}
             </button>
           ))}
         </div>
@@ -296,6 +347,7 @@ function Canvas({ sessionId, initialGraph }: ArchitectureCanvasProps) {
         <ReactFlow
           nodes={nodes}
           edges={edges}
+          nodeTypes={nodeTypes}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
@@ -354,9 +406,32 @@ function Canvas({ sessionId, initialGraph }: ArchitectureCanvasProps) {
                 className="rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
               />
             </label>
-            <p className="text-xs text-zinc-500">
-              Type: {selectedNode.data.kind}
-            </p>
+            <label className="grid gap-2 text-sm font-medium">
+              Shape
+              <select
+                value={selectedNode.data.shape}
+                onChange={(event) => {
+                  const shape = event.target.value as ShapeType;
+                  setNodes((currentNodes) =>
+                    currentNodes.map((node) =>
+                      node.id === selectedNodeId
+                        ? {
+                            ...node,
+                            data: { ...node.data, shape },
+                          }
+                        : node,
+                    ),
+                  );
+                }}
+                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950"
+              >
+                {shapes.map((shape) => (
+                  <option key={shape.shape} value={shape.shape}>
+                    {shapeLabels[shape.shape]}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
               type="button"
               onClick={deleteSelectedNode}

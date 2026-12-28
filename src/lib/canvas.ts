@@ -1,6 +1,8 @@
 import type { Edge, Node } from "@xyflow/react";
 
-export type CanvasNode = Node<{ label: string; kind: string }>;
+export type ShapeType = "rectangle" | "circle" | "database" | "rhombus";
+
+export type CanvasNode = Node<{ label: string; shape: ShapeType }>;
 export type CanvasEdge = Edge;
 
 export type CanvasGraph = {
@@ -17,20 +19,42 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isCanvasNode(value: unknown): value is CanvasNode {
+function normalizeCanvasNode(value: unknown): CanvasNode | null {
   if (!isRecord(value) || !isRecord(value.data)) {
-    return false;
+    return null;
   }
 
-  return (
-    typeof value.id === "string" &&
-    typeof value.position === "object" &&
-    value.position !== null &&
-    typeof (value.position as Record<string, unknown>).x === "number" &&
-    typeof (value.position as Record<string, unknown>).y === "number" &&
-    typeof value.data.label === "string" &&
-    typeof value.data.kind === "string"
-  );
+  const position = value.position;
+  const style = isRecord(value.style) ? value.style : {};
+
+  if (
+    typeof value.id !== "string" ||
+    !isRecord(position) ||
+    typeof position.x !== "number" ||
+    typeof position.y !== "number" ||
+    typeof value.data.label !== "string"
+  ) {
+    return null;
+  }
+
+  const shape =
+    value.data.shape === "rectangle" ||
+    value.data.shape === "circle" ||
+    value.data.shape === "database" ||
+    value.data.shape === "rhombus"
+      ? value.data.shape
+      : "rectangle";
+
+  return {
+    id: value.id,
+    type: "shape",
+    position: { x: position.x, y: position.y },
+    data: { label: value.data.label, shape },
+    style: {
+      width: typeof style.width === "number" ? style.width : 160,
+      height: typeof style.height === "number" ? style.height : 100,
+    },
+  };
 }
 
 function isCanvasEdge(value: unknown): value is CanvasEdge {
@@ -51,7 +75,9 @@ export function parseCanvasGraph(value: unknown): CanvasGraph {
   }
 
   return {
-    nodes: value.nodes.filter(isCanvasNode),
+    nodes: value.nodes
+      .map(normalizeCanvasNode)
+      .filter((node): node is CanvasNode => node !== null),
     edges: value.edges.filter(isCanvasEdge),
   };
 }
