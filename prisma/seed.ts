@@ -150,6 +150,136 @@ const problems = [
       "Consider partitioning conversations and fan-out for large groups.",
     ],
   },
+  {
+    slug: "design-search-autocomplete",
+    title: "Design Search Autocomplete",
+    description:
+      "Suggest the most relevant completions while a user types, fast enough to feel instant.",
+    difficulty: ProblemDifficulty.MEDIUM,
+    topic: ProblemTopic.SEARCH,
+    estimatedMinutes: 45,
+    requirements: [
+      "Return the top ten suggestions for a typed prefix.",
+      "Rank suggestions by popularity and freshness.",
+      "Update suggestions as search trends change.",
+      "Filter out blocked or unsafe suggestions.",
+    ],
+    constraints: [
+      "Serve 100,000 suggestion requests per second at peak.",
+      "Return suggestions in under 100 milliseconds.",
+      "Reflect new trends within one hour.",
+      "Support a vocabulary of one billion distinct queries.",
+    ],
+    hints: [
+      "Compare a trie with precomputed top results against prefix lookups in a search index.",
+      "Separate the offline pipeline that counts queries from the online serving path.",
+      "Discuss sharding by prefix, hot prefixes, and caching in the browser and at the edge.",
+    ],
+  },
+  {
+    slug: "design-ticket-booking",
+    title: "Design a Ticket Booking System",
+    description:
+      "Sell seats for popular events without ever selling the same seat twice.",
+    difficulty: ProblemDifficulty.MEDIUM,
+    topic: ProblemTopic.GENERAL,
+    estimatedMinutes: 60,
+    requirements: [
+      "Browse events and see which seats are available.",
+      "Hold selected seats for a few minutes during checkout.",
+      "Confirm a booking once payment succeeds.",
+      "Release seats when a hold expires or payment fails.",
+    ],
+    constraints: [
+      "Never sell the same seat twice.",
+      "Handle one million users arriving when a popular sale opens.",
+      "Keep browsing available while a sale is under heavy load.",
+      "Tolerate slow or duplicated payment provider callbacks.",
+    ],
+    hints: [
+      "Compare database row locks, optimistic concurrency, and expiring holds in a cache.",
+      "Consider a virtual waiting room to smooth the opening spike.",
+      "Make payment confirmation idempotent and plan for a hold expiring during payment.",
+    ],
+  },
+  {
+    slug: "design-web-crawler",
+    title: "Design a Web Crawler",
+    description:
+      "Crawl the public web continuously to feed a search index, while staying polite to each site.",
+    difficulty: ProblemDifficulty.MEDIUM,
+    topic: ProblemTopic.INFRASTRUCTURE,
+    estimatedMinutes: 60,
+    requirements: [
+      "Discover new pages from a set of seed URLs.",
+      "Fetch pages and store their content.",
+      "Avoid fetching the same content twice.",
+      "Revisit pages based on how often they change.",
+    ],
+    constraints: [
+      "Crawl one billion pages per month.",
+      "Respect robots.txt and per-site rate limits.",
+      "Survive malformed pages, redirect loops, and crawler traps.",
+      "Resume after worker failures without losing progress.",
+    ],
+    hints: [
+      "Design the URL frontier first: it has to balance priority with politeness.",
+      "Compare exact URL sets, Bloom filters, and content fingerprints for deduplication.",
+      "Discuss partitioning by host, DNS caching, and checkpointing.",
+    ],
+  },
+  {
+    slug: "design-file-sync",
+    title: "Design a File Sync Service",
+    description:
+      "Store files in the cloud and keep them in sync across every device a user owns.",
+    difficulty: ProblemDifficulty.HARD,
+    topic: ProblemTopic.DATA_STORAGE,
+    estimatedMinutes: 75,
+    requirements: [
+      "Upload, download, and delete files from any device.",
+      "Sync changes automatically to a user's other devices.",
+      "Share files and folders with other users.",
+      "Keep previous versions of a file.",
+    ],
+    constraints: [
+      "Support 50 million users with 10 gigabytes each on average.",
+      "Support individual files up to 50 gigabytes.",
+      "Never lose an acknowledged upload.",
+      "Minimize bandwidth when a small part of a large file changes.",
+    ],
+    hints: [
+      "Split files into chunks and separate chunk storage from file metadata.",
+      "Discuss how devices learn about changes: polling, long polling, or a persistent connection.",
+      "Decide how to resolve two devices editing the same file while offline.",
+    ],
+  },
+  {
+    slug: "design-ride-sharing",
+    title: "Design a Ride-sharing Service",
+    description:
+      "Match riders with nearby drivers in real time and track every trip from request to drop-off.",
+    difficulty: ProblemDifficulty.HARD,
+    topic: ProblemTopic.REAL_TIME,
+    estimatedMinutes: 75,
+    requirements: [
+      "Track the live location of available drivers.",
+      "Match a ride request to a nearby driver.",
+      "Show the driver's location to the rider during the trip.",
+      "Record completed trips and calculate fares.",
+    ],
+    constraints: [
+      "Support one million active drivers sending a location every four seconds.",
+      "Offer a match within ten seconds in most cities.",
+      "Never assign one driver to two riders at once.",
+      "Keep active trips working during a regional failure.",
+    ],
+    hints: [
+      "Compare geohashes, quadtrees, and hexagonal grids for finding nearby drivers.",
+      "Treat live location and trip records as separate data with different durability needs.",
+      "Model the trip as a state machine and discuss how assignment stays exclusive.",
+    ],
+  },
 ] as const;
 
 async function main() {
