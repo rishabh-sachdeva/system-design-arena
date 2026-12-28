@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ArchitectureCanvas } from "@/components/architecture-canvas";
+import { parseCanvasGraph } from "@/lib/canvas";
 import { prisma } from "@/lib/prisma";
 
 type PracticePageProps = {
@@ -18,6 +20,13 @@ export default async function PracticePage({ params }: PracticePageProps) {
           slug: true,
         },
       },
+      snapshots: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: {
+          graph: true,
+        },
+      },
     },
   });
 
@@ -26,17 +35,15 @@ export default async function PracticePage({ params }: PracticePageProps) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-6">
-      <section className="w-full max-w-2xl rounded-2xl border border-zinc-200 p-8 dark:border-zinc-800">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-blue-600">
-          Practice session created
-        </p>
-        <h1 className="mt-4 text-3xl font-semibold">{session.problem.title}</h1>
-        <p className="mt-4 leading-7 text-zinc-600 dark:text-zinc-400">
-          The visual canvas is the next milestone. This session is saved and
-          ready to resume when the canvas is available.
-        </p>
-        <div className="mt-8 flex flex-wrap gap-3">
+    <main className="min-h-screen px-4 py-6 sm:px-6">
+      <header className="mx-auto mb-5 flex max-w-[1600px] flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">
+            Practice session
+          </p>
+          <h1 className="mt-2 text-3xl font-semibold">{session.problem.title}</h1>
+        </div>
+        <div className="flex flex-wrap gap-3">
           <Link
             href={`/problems/${session.problem.slug}`}
             className="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-medium dark:border-zinc-700"
@@ -50,7 +57,13 @@ export default async function PracticePage({ params }: PracticePageProps) {
             Browse problems
           </Link>
         </div>
-      </section>
+      </header>
+      <div className="mx-auto max-w-[1600px]">
+        <ArchitectureCanvas
+          sessionId={session.id}
+          initialGraph={parseCanvasGraph(session.snapshots[0]?.graph)}
+        />
+      </div>
     </main>
   );
 }

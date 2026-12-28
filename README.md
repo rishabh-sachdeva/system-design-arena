@@ -58,6 +58,7 @@ Open `http://localhost:3000`.
 - `npm run db:migrate` creates and applies a development migration
 - `npm run db:deploy` applies migrations in a deployed environment
 - `npm run db:seed` adds the starter problem library
+- `npm run build` generates the Prisma client and builds the application
 
 The database health endpoint is available at `/api/health`.
 
