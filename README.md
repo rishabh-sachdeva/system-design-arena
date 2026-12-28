@@ -6,7 +6,7 @@ A focused platform for practicing system design interview problems with a visual
 
 - No AI evaluation in the MVP
 - PostgreSQL for relational data and JSONB canvas snapshots
-- Azure-hosted infrastructure
+- Hosted on Vercel with a Neon PostgreSQL database
 - Incremental delivery through small Git commits
 
 ## Local setup
@@ -15,7 +15,7 @@ Requirements:
 
 - Node.js 22.18 or newer
 - npm
-- PostgreSQL, either local or Azure Database for PostgreSQL Flexible Server
+- PostgreSQL
 
 1. Install dependencies:
 
@@ -62,6 +62,8 @@ Open `http://localhost:3000`.
 - `npm run build` generates the Prisma client and builds the application
 
 The database health endpoint is available at `/api/health`.
+
+To put the app online, follow [docs/deploy.md](docs/deploy.md).
 
 ## Quality checks
 

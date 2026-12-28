@@ -81,6 +81,13 @@ export default function Home() {
           </ol>
         </section>
       </main>
+      <footer
+        className={`mx-auto mt-auto w-full max-w-5xl px-6 pb-8 text-sm ${mutedText}`}
+      >
+        <Link href="/privacy" className="hover:underline">
+          Privacy
+        </Link>
+      </footer>
     </>
   );
 }

@@ -2,11 +2,12 @@ import "server-only";
 
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { createAuthEndpoint } from "better-auth/api";
+import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { nextCookies } from "better-auth/next-js";
 import { anonymous } from "better-auth/plugins/anonymous";
 
+import { allowGuest, consume } from "@/lib/limits";
 import { prisma } from "@/lib/prisma";
 
 const env = process.env;
@@ -62,11 +63,34 @@ const demoPlugins: (typeof demoSignIn)[] = isDemoEnabled ? [demoSignIn] : [];
  */
 const noTokens = { accessToken: null, refreshToken: null, idToken: null };
 
+const noDeviceDetails = { ipAddress: null, userAgent: null };
+
 export const auth = betterAuth({
   appName: "System Design Arena",
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   session: { modelName: "authSession" },
+  // Hosted apps run as many short-lived copies, so count in the database.
+  rateLimit: {
+    customStorage: {
+      consume: (key, { window, max }) => consume(`auth:${key}`, max, window),
+    },
+  },
   databaseHooks: {
+    user: {
+      create: {
+        before: async (user, ctx) => {
+          if (user.isAnonymous && !(await allowGuest(ctx?.headers))) {
+            throw new APIError("TOO_MANY_REQUESTS", {
+              message: "Too many guests. Please try again later.",
+            });
+          }
+        },
+      },
+    },
+    session: {
+      // We have no use for these, so do not collect them.
+      create: { before: async () => ({ data: noDeviceDetails }) },
+    },
     account: {
       create: { before: async () => ({ data: noTokens }) },
       update: { before: async () => ({ data: noTokens }) },

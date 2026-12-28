@@ -38,6 +38,5 @@ without any keys. Production builds do not include it.
 
 ## When you deploy
 
-Use a different secret and a separate Google client for the live site, with its
-address in place of `http://localhost:3000`. Publish the consent screen too, or
-only your test users can sign in.
+The live site needs its own secret and Google client. See
+[deploy.md](deploy.md).

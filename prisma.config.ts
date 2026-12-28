@@ -10,8 +10,11 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
+    // Migrations need a direct connection. Neon provides one under this name
+    // next to the pooled DATABASE_URL that the app uses.
     url:
-      process.env.DATABASE_URL ??
+      process.env.DATABASE_URL_UNPOOLED ||
+      process.env.DATABASE_URL ||
       "postgresql://placeholder:placeholder@localhost:5432/placeholder",
   },
 });

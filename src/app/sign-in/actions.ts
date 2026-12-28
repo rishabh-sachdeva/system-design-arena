@@ -3,8 +3,11 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { isAPIError } from "better-auth/api";
+
 import { auth, isDemoEnabled, isGoogleEnabled } from "@/lib/auth";
 import { getUser } from "@/lib/current-user";
+import { allowGoogleAttempt } from "@/lib/limits";
 import { safePath } from "@/lib/safe-path";
 
 export async function signInWithGoogle(formData: FormData) {
@@ -13,6 +16,11 @@ export async function signInWithGoogle(formData: FormData) {
   }
 
   const next = safePath(formData.get("next"));
+
+  if (!(await allowGoogleAttempt(await headers()))) {
+    redirect(`/sign-in?${new URLSearchParams({ next, error: "busy" })}`);
+  }
+
   const { url } = await auth.api.signInSocial({
     body: {
       provider: "google",
@@ -31,12 +39,22 @@ export async function signInWithGoogle(formData: FormData) {
 }
 
 export async function continueAsGuest(formData: FormData) {
+  const next = safePath(formData.get("next"));
+
   // Someone may already be signed in from another tab. Keep that account.
   if (!(await getUser())) {
-    await auth.api.signInAnonymous({ headers: await headers() });
+    try {
+      await auth.api.signInAnonymous({ headers: await headers() });
+    } catch (error) {
+      if (isAPIError(error) && error.status === "TOO_MANY_REQUESTS") {
+        redirect(`/sign-in?${new URLSearchParams({ next, error: "guests" })}`);
+      }
+
+      throw error;
+    }
   }
 
-  redirect(safePath(formData.get("next")));
+  redirect(next);
 }
 
 /** Deletes the guest and everything they saved. */

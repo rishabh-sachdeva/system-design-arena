@@ -87,6 +87,18 @@ model Account {
   @@map("accounts")
 }
 
+/// Counts actions such as creating guests. See src/lib/limits.ts.
+model UsageLimit {
+  /// A one-way hash, so network addresses are never stored.
+  key     String @id
+  count   Int
+  /// Milliseconds since 1970, when the count starts again.
+  resetAt BigInt
+
+  @@index([resetAt])
+  @@map("usage_limits")
+}
+
 /// Short-lived sign-in state. Managed by Better Auth.
 model Verification {
   id         String   @id @default(uuid())

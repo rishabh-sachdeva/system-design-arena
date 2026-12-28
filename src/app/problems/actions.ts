@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { requireUser } from "@/lib/current-user";
+import { allowNewSession } from "@/lib/limits";
 import { prisma } from "@/lib/prisma";
 
 export async function createPracticeSession(formData: FormData) {
@@ -22,6 +23,11 @@ export async function createPracticeSession(formData: FormData) {
   }
 
   const user = await requireUser(`/problems/${problem.slug}`);
+
+  if (!(await allowNewSession(user))) {
+    redirect("/history?limit=reached");
+  }
+
   const session = await prisma.practiceSession.create({
     data: {
       userId: user.id,

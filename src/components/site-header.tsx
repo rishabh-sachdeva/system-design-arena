@@ -32,12 +32,14 @@ async function AccountMenu() {
 
   return (
     <form action={signOut} className="ml-auto flex items-center gap-3 sm:ml-0">
-      <span
+      <Link
+        href="/account"
         title={`Signed in as ${user.email}`}
-        className="hidden max-w-40 truncate font-medium sm:block"
+        className="max-w-40 truncate font-medium hover:underline"
       >
-        {user.name}
-      </span>
+        <span className="sm:hidden">Account</span>
+        <span className="hidden sm:inline">{user.name}</span>
+      </Link>
       <button type="submit" className={linkClass}>
         Sign out
       </button>

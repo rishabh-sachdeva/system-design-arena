@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -68,7 +69,11 @@ async function SignInOptions({ searchParams }: SignInPageProps) {
           role="alert"
           className="rounded-lg bg-red-50 px-3 py-2.5 text-sm leading-6 text-red-800 dark:bg-red-950 dark:text-red-200"
         >
-          Sign-in did not finish. Please try again.
+          {error === "guests"
+            ? "Too many guests have started from your network. Sign in with Google, or try again in an hour."
+            : error === "busy"
+              ? "Too many sign-in attempts. Please try again in a few minutes."
+              : "Sign-in did not finish. Please try again."}
         </p>
       )}
       {isGoogleEnabled && (
@@ -123,6 +128,11 @@ export default function SignInPage({ searchParams }: SignInPageProps) {
         <Suspense fallback={<div className="mt-8 h-24" />}>
           <SignInOptions searchParams={searchParams} />
         </Suspense>
+        <p className={`mt-8 text-sm ${mutedText}`}>
+          <Link href="/privacy" className="underline">
+            What we store and how to delete it
+          </Link>
+        </p>
       </main>
     </>
   );

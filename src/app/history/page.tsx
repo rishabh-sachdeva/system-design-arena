@@ -11,6 +11,24 @@ import { getSessions } from "@/lib/sessions";
 
 export const metadata: Metadata = { title: "History" };
 
+type HistoryPageProps = {
+  searchParams: Promise<{ limit?: string | string[] }>;
+};
+
+async function LimitNotice({ searchParams }: HistoryPageProps) {
+  const { limit } = await searchParams;
+
+  return limit === "reached" ? (
+    <p
+      role="alert"
+      className="mt-6 rounded-lg bg-amber-50 px-3 py-2.5 text-sm leading-6 text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+    >
+      You have started as many sessions as you can for now. Resume one below, or
+      start a new one tomorrow.
+    </p>
+  ) : null;
+}
+
 async function History() {
   const user = await requireUser("/history");
   const sessions = await getSessions(user.id);
@@ -76,12 +94,15 @@ async function History() {
   );
 }
 
-export default function HistoryPage() {
+export default function HistoryPage({ searchParams }: HistoryPageProps) {
   return (
     <>
       <SiteHeader />
       <main className={pageShell}>
         <h1 className="text-3xl font-semibold tracking-tight">Your practice</h1>
+        <Suspense fallback={null}>
+          <LimitNotice searchParams={searchParams} />
+        </Suspense>
         <Suspense
           fallback={<p className={`mt-8 ${mutedText}`}>Loading sessions…</p>}
         >
