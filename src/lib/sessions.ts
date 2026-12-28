@@ -1,21 +1,12 @@
+import "server-only";
+
 import { prisma } from "@/lib/prisma";
 import { parseSelfReview, reviewScore } from "@/lib/interview";
 
-const DEMO_USER_EMAIL = "demo@system-design-arena.local";
-
-/** Everyone shares one demo user until the app has sign-in. */
-export function getCurrentUser() {
-  return prisma.user.upsert({
-    where: { email: DEMO_USER_EMAIL },
-    update: {},
-    create: { email: DEMO_USER_EMAIL, name: "Demo user" },
-  });
-}
-
-export async function getSessions(problemId?: string) {
+export async function getSessions(userId: string, problemId?: string) {
   const sessions = await prisma.practiceSession.findMany({
     where: {
-      user: { email: DEMO_USER_EMAIL },
+      userId,
       problemId,
       status: { not: "ABANDONED" },
     },
@@ -40,9 +31,10 @@ export async function getSessions(problemId?: string) {
 
 export type SessionSummary = Awaited<ReturnType<typeof getSessions>>[number];
 
-export function getSessionDetail(id: string) {
-  return prisma.practiceSession.findUnique({
-    where: { id },
+/** Returns null when the session belongs to someone else. */
+export function getSessionDetail(id: string, userId: string) {
+  return prisma.practiceSession.findFirst({
+    where: { id, userId },
     include: {
       problem: {
         include: {

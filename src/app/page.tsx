@@ -9,13 +9,15 @@ import {
   primaryButton,
   secondaryButton,
 } from "@/components/ui";
+import { getUser } from "@/lib/current-user";
 import { interviewStages, stageMinutes } from "@/lib/interview";
 import { getSessions } from "@/lib/sessions";
 
 const EXAMPLE_MINUTES = 60;
 
 async function ContinuePractice() {
-  const sessions = await getSessions();
+  const user = await getUser();
+  const sessions = user ? await getSessions(user.id) : [];
   const open = sessions.filter(({ status }) => status === "IN_PROGRESS");
 
   if (open.length === 0) {

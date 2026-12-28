@@ -29,7 +29,8 @@ Requirements:
    cp .env.example .env
    ```
 
-3. Set `DATABASE_URL` in `.env`.
+3. Set `DATABASE_URL` and `BETTER_AUTH_SECRET` in `.env`. To turn on Google
+   sign-in, follow [docs/sign-in.md](docs/sign-in.md).
 
 4. Generate the Prisma client:
 
@@ -67,5 +68,6 @@ The database health endpoint is available at `/api/health`.
 ```bash
 npm run lint
 npm run typecheck
+npm test
 npm run build
 ```

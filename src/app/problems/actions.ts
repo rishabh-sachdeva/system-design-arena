@@ -2,8 +2,8 @@
 
 import { redirect } from "next/navigation";
 
+import { requireUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/sessions";
 
 export async function createPracticeSession(formData: FormData) {
   const problemId = formData.get("problemId");
@@ -12,7 +12,16 @@ export async function createPracticeSession(formData: FormData) {
     throw new Error("A problem ID is required.");
   }
 
-  const user = await getCurrentUser();
+  const problem = await prisma.problem.findUnique({
+    where: { id: problemId },
+    select: { slug: true },
+  });
+
+  if (!problem) {
+    throw new Error("That problem no longer exists.");
+  }
+
+  const user = await requireUser(`/problems/${problem.slug}`);
   const session = await prisma.practiceSession.create({
     data: {
       userId: user.id,

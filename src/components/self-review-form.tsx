@@ -36,8 +36,8 @@ export function SelfReviewForm({
   const save = () =>
     startSaving(async () => {
       try {
-        await saveSelfReview(sessionId, review);
-        setStatus("saved");
+        const { ok } = await saveSelfReview(sessionId, review);
+        setStatus(ok ? "saved" : "error");
       } catch (error) {
         console.error("Saving the review failed", error);
         setStatus("error");
@@ -155,7 +155,7 @@ export function SelfReviewForm({
         >
           {status === "saved" && "Review saved"}
           {status === "error" &&
-            "The review was not saved. Check your connection and try again."}
+            "The review was not saved. Check your connection and that you are still signed in, then try again."}
         </p>
       </div>
     </form>

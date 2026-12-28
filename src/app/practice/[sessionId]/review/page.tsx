@@ -9,6 +9,7 @@ import { SelfReviewForm } from "@/components/self-review-form";
 import { SiteHeader } from "@/components/site-header";
 import { mutedText, pageShell, secondaryButton } from "@/components/ui";
 import { parseCanvasGraph } from "@/lib/canvas";
+import { requireUser } from "@/lib/current-user";
 import { runDesignChecks } from "@/lib/design-checks";
 import {
   formatDuration,
@@ -26,7 +27,10 @@ type ReviewPageProps = {
 
 async function Review({ params }: ReviewPageProps) {
   const { sessionId } = await params;
-  const session = await getSessionDetail(sessionId);
+  const user = await requireUser(
+    `/practice/${encodeURIComponent(sessionId)}/review`,
+  );
+  const session = await getSessionDetail(sessionId, user.id);
 
   if (!session) {
     notFound();

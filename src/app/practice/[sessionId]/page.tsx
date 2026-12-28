@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import PracticeLoading from "@/app/practice/loading";
 import { InterviewRoom } from "@/components/interview-room";
 import { parseCanvasGraph } from "@/lib/canvas";
+import { requireUser } from "@/lib/current-user";
 import { parseNotes } from "@/lib/interview";
 import { getSessionDetail } from "@/lib/sessions";
 
@@ -16,7 +17,8 @@ type PracticePageProps = {
 
 async function Room({ params }: PracticePageProps) {
   const { sessionId } = await params;
-  const session = await getSessionDetail(sessionId);
+  const user = await requireUser(`/practice/${encodeURIComponent(sessionId)}`);
+  const session = await getSessionDetail(sessionId, user.id);
 
   if (!session) {
     notFound();

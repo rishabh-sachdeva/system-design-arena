@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ListLoading } from "@/components/list-loading";
 import { SiteHeader } from "@/components/site-header";
 import { mutedText, pageShell } from "@/components/ui";
+import { getUser } from "@/lib/current-user";
 import {
   difficultyOptions,
   parseDifficulty,
@@ -64,7 +65,7 @@ async function ProblemList({ searchParams }: ProblemsPageProps) {
   const topic = parseTopic(params.topic);
   const [problems, sessions] = await Promise.all([
     getProblems({ difficulty, topic }),
-    getSessions(),
+    getUser().then((user) => (user ? getSessions(user.id) : [])),
   ]);
 
   const hrefFor = (next: { difficulty?: string; topic?: string }) => {

@@ -4,7 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { saveSession, type SessionPatch } from "@/app/practice/actions";
 
-export type SaveStatus = "saved" | "saving" | "error" | "closed";
+export type SaveStatus =
+  | "saved"
+  | "saving"
+  | "error"
+  | "signed-out"
+  | "closed";
 
 const SAVE_DELAY_MS = 800;
 const RETRY_DELAY_MS = 5000;
@@ -39,7 +44,12 @@ export function useSessionSave(sessionId: string) {
           const result = await saveSession(sessionId, patch);
 
           if (!result.ok) {
-            setStatus("closed");
+            if (result.reason === "signed-out") {
+              // Keep the changes. Signing in from another tab lets them save.
+              pendingRef.current = { ...patch, ...pendingRef.current };
+            }
+
+            setStatus(result.reason);
             return false;
           }
         } catch (error) {
@@ -78,7 +88,7 @@ export function useSessionSave(sessionId: string) {
   );
 
   useEffect(() => {
-    if (status !== "error") {
+    if (status !== "error" && status !== "signed-out") {
       return;
     }
 

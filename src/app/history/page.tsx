@@ -5,13 +5,15 @@ import { Suspense } from "react";
 import { SessionList } from "@/components/session-list";
 import { SiteHeader } from "@/components/site-header";
 import { mutedText, pageShell, primaryButton } from "@/components/ui";
+import { requireUser } from "@/lib/current-user";
 import { formatDuration } from "@/lib/interview";
 import { getSessions } from "@/lib/sessions";
 
 export const metadata: Metadata = { title: "History" };
 
 async function History() {
-  const sessions = await getSessions();
+  const user = await requireUser("/history");
+  const sessions = await getSessions(user.id);
 
   if (sessions.length === 0) {
     return (

@@ -35,6 +35,7 @@ const statusText: Record<SaveStatus, string> = {
   saved: "Saved",
   saving: "Saving…",
   error: "Not saved. Retrying…",
+  "signed-out": "Not saved. Signed out",
   closed: "Finished in another tab",
 };
 
@@ -134,7 +135,7 @@ export function InterviewRoom({
         <p
           role="status"
           className={`text-sm ${
-            status === "error" || status === "closed"
+            status !== "saved" && status !== "saving"
               ? "font-medium text-red-700 dark:text-red-400"
               : "text-zinc-600 dark:text-zinc-400"
           }`}
@@ -174,12 +175,26 @@ export function InterviewRoom({
         </button>
       </header>
 
-      {((finishError && status === "error") || status === "closed") && (
+      {((finishError && status === "error") ||
+        status === "signed-out" ||
+        status === "closed") && (
         <p
           role="alert"
           className="border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
         >
-          {status === "closed" ? (
+          {status === "signed-out" ? (
+            <>
+              You are signed out, so your latest changes are only on this page.{" "}
+              <a
+                href="/sign-in"
+                target="_blank"
+                className="font-medium underline"
+              >
+                Sign in from a new tab
+              </a>{" "}
+              and they will save on their own.
+            </>
+          ) : status === "closed" ? (
             <>
               This session was finished in another tab, so new changes here are
               not saved.{" "}

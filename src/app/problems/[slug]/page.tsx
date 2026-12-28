@@ -13,6 +13,7 @@ import {
   primaryButton,
   secondaryButton,
 } from "@/components/ui";
+import { getUser } from "@/lib/current-user";
 import { difficultyOptions, topicOptions } from "@/lib/problem-options";
 import { getProblemBySlug } from "@/lib/problems";
 import { getSessions } from "@/lib/sessions";
@@ -31,7 +32,8 @@ async function ProblemDetail({ params }: ProblemPageProps) {
     notFound();
   }
 
-  const sessions = await getSessions(problem.id);
+  const user = await getUser();
+  const sessions = user ? await getSessions(user.id, problem.id) : [];
   const openSession = sessions.find(({ status }) => status === "IN_PROGRESS");
   const difficulty = difficultyOptions.find(
     ({ value }) => value === problem.difficulty,
@@ -61,10 +63,14 @@ async function ProblemDetail({ params }: ProblemPageProps) {
             type="submit"
             className={openSession ? secondaryButton : primaryButton}
           >
-            {openSession ? "Start a new one" : "Start the interview"}
+            {openSession
+              ? "Start a new one"
+              : user
+                ? "Start the interview"
+                : "Sign in to start"}
           </button>
         </form>
-        {!openSession && (
+        {user && !openSession && (
           <p className={`text-sm ${mutedText}`}>
             The clock starts right away. You can pause it.
           </p>

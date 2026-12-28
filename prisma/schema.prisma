@@ -33,12 +33,71 @@ model User {
   id        String   @id @default(uuid())
   email     String   @unique
   name      String?
+  emailVerified Boolean @default(false)
+  /// True for guests, who have no Google account linked.
+  isAnonymous Boolean? @default(false)
+  image     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   practiceSessions PracticeSession[]
+  authSessions     AuthSession[]
+  accounts         Account[]
 
   @@map("users")
+}
+
+/// A signed-in browser. Managed by Better Auth.
+model AuthSession {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
+/// A Google account linked to a user. Managed by Better Auth.
+model Account {
+  id                    String    @id @default(uuid())
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+/// Short-lived sign-in state. Managed by Better Auth.
+model Verification {
+  id         String   @id @default(uuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
 }
 
 model Problem {

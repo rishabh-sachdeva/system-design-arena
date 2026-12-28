@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import type { Prisma } from "@/generated/prisma/client";
 import { parseCanvasGraph } from "@/lib/canvas";
 import { parseNotes, parseSelfReview } from "@/lib/interview";
+import { getUser, requireUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
 
 /** Autosaves within this window update one snapshot instead of adding more. */
@@ -17,7 +18,9 @@ export type SessionPatch = {
   activeSeconds?: number;
 };
 
-export type SaveResult = { ok: true } | { ok: false; reason: "closed" };
+export type SaveResult =
+  | { ok: true }
+  | { ok: false; reason: "closed" | "signed-out" };
 
 function toJson(value: object) {
   return value as Prisma.InputJsonObject;
@@ -36,8 +39,15 @@ export async function saveSession(
   patch: SessionPatch,
 ): Promise<SaveResult> {
   const id = requireId(sessionId);
-  const session = await prisma.practiceSession.findUnique({
-    where: { id },
+  const user = await getUser();
+
+  // Report this instead of redirecting, so unsaved work stays on the page.
+  if (!user) {
+    return { ok: false, reason: "signed-out" };
+  }
+
+  const session = await prisma.practiceSession.findFirst({
+    where: { id, userId: user.id },
     select: {
       status: true,
       snapshots: {
@@ -48,7 +58,8 @@ export async function saveSession(
     },
   });
 
-  // For example, the session was finished in another tab.
+  // For example, the session was finished in another tab. Someone else's
+  // session gets the same answer as one that does not exist.
   if (session?.status !== "IN_PROGRESS") {
     return { ok: false, reason: "closed" };
   }
@@ -98,9 +109,10 @@ export async function saveSession(
 
 export async function finishSession(sessionId: string) {
   const id = requireId(sessionId);
+  const user = await requireUser(`/practice/${encodeURIComponent(id)}`);
 
   await prisma.practiceSession.updateMany({
-    where: { id, status: "IN_PROGRESS" },
+    where: { id, userId: user.id, status: "IN_PROGRESS" },
     data: { status: "COMPLETED", endedAt: new Date() },
   });
 
@@ -109,9 +121,10 @@ export async function finishSession(sessionId: string) {
 
 export async function reopenSession(formData: FormData) {
   const id = requireId(formData.get("sessionId"));
+  const user = await requireUser(`/practice/${encodeURIComponent(id)}/review`);
 
-  await prisma.practiceSession.update({
-    where: { id },
+  await prisma.practiceSession.updateMany({
+    where: { id, userId: user.id, status: "COMPLETED" },
     data: { status: "IN_PROGRESS", endedAt: null },
   });
 
@@ -121,18 +134,31 @@ export async function reopenSession(formData: FormData) {
 /** Hides a session from history. The data stays in the database. */
 export async function discardSession(formData: FormData) {
   const id = requireId(formData.get("sessionId"));
+  const user = await requireUser("/history");
 
-  await prisma.practiceSession.update({
-    where: { id },
+  await prisma.practiceSession.updateMany({
+    where: { id, userId: user.id },
     data: { status: "ABANDONED", endedAt: new Date() },
   });
 
   refresh();
 }
 
-export async function saveSelfReview(sessionId: string, review: unknown) {
-  await prisma.practiceSession.update({
-    where: { id: requireId(sessionId) },
+export async function saveSelfReview(
+  sessionId: string,
+  review: unknown,
+): Promise<{ ok: boolean }> {
+  const id = requireId(sessionId);
+  const user = await getUser();
+
+  if (!user) {
+    return { ok: false };
+  }
+
+  const { count } = await prisma.practiceSession.updateMany({
+    where: { id, userId: user.id },
     data: { selfReview: toJson(parseSelfReview(review)) },
   });
+
+  return { ok: count === 1 };
 }
