@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProblemDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum PracticeSessionStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  practiceSessions PracticeSession[]
+
+  @@map("users")
+}
+
+model Problem {
+  id               String           @id @default(uuid())
+  slug             String           @unique
+  title            String
+  description      String
+  difficulty       ProblemDifficulty
+  estimatedMinutes Int
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  requirements     ProblemRequirement[]
+  hints            ProblemHint[]
+  practiceSessions PracticeSession[]
+
+  @@map("problems")
+}
+
+model ProblemRequirement {
+  id        String @id @default(uuid())
+  problemId String
+  text      String
+  sortOrder Int
+
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@unique([problemId, sortOrder])
+  @@map("problem_requirements")
+}
+
+model ProblemHint {
+  id        String @id @default(uuid())
+  problemId String
+  text      String
+  sortOrder Int
+
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@unique([problemId, sortOrder])
+  @@map("problem_hints")
+}
+
+model PracticeSession {
+  id        String                @id @default(uuid())
+  userId    String
+  problemId String
+  status    PracticeSessionStatus @default(IN_PROGRESS)
+  startedAt DateTime              @default(now())
+  endedAt   DateTime?
+  createdAt DateTime              @default(now())
+  updatedAt DateTime              @updatedAt
+
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem   Problem         @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  snapshots CanvasSnapshot[]
+
+  @@index([userId, status])
+  @@index([problemId])
+  @@map("practice_sessions")
+}
+
+model CanvasSnapshot {
+  id        String   @id @default(uuid())
+  sessionId String
+  graph     Json
+  createdAt DateTime @default(now())
+
+  session PracticeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("canvas_snapshots")
+}
