@@ -47,6 +47,33 @@ const shapeLabels: Record<ShapeType, string> = {
   rhombus: "Rhombus",
 };
 
+function ShapePreview({ shape }: { shape: ShapeType }) {
+  const shapeStyle =
+    shape === "circle"
+      ? {
+          borderRadius: "50%",
+        }
+      : shape === "database"
+        ? {
+            borderRadius: "50% / 12%",
+          }
+        : shape === "rhombus"
+          ? {
+              clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
+            }
+          : {
+              borderRadius: 6,
+            };
+
+  return (
+    <span
+      aria-hidden="true"
+      className="block h-12 w-16 border-2 border-blue-500 bg-blue-50 dark:bg-blue-950"
+      style={shapeStyle}
+    />
+  );
+}
+
 function ShapeNode({ data, selected }: NodeProps<CanvasNode>) {
   const shapeStyle =
     data.shape === "circle"
@@ -319,7 +346,7 @@ function Canvas({ sessionId, initialGraph }: ArchitectureCanvasProps) {
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
           Shapes
         </p>
-        <div className="mt-4 grid gap-2">
+        <div className="mt-4 grid grid-cols-2 gap-3">
           {shapes.map((shape) => (
             <button
               key={shape.shape}
@@ -331,9 +358,11 @@ function Canvas({ sessionId, initialGraph }: ArchitectureCanvasProps) {
               onClick={() =>
                 addShape(shape.shape)
               }
-              className="cursor-grab rounded-lg border border-zinc-300 px-3 py-2 text-left text-sm font-medium hover:border-blue-400 dark:border-zinc-700"
+              aria-label={shapeLabels[shape.shape]}
+              title={shapeLabels[shape.shape]}
+              className="flex min-h-24 cursor-grab items-center justify-center rounded-lg border border-zinc-300 p-3 hover:border-blue-400 dark:border-zinc-700"
             >
-              {shape.label}
+              <ShapePreview shape={shape.shape} />
             </button>
           ))}
         </div>
