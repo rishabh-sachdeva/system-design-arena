@@ -38,6 +38,10 @@ const shapes = [
   { shape: "circle", label: "Circle" },
   { shape: "database", label: "Database cylinder" },
   { shape: "rhombus", label: "Rhombus" },
+  { shape: "cloud", label: "Cloud" },
+  { shape: "hexagon", label: "Hexagon" },
+  { shape: "document", label: "Document" },
+  { shape: "parallelogram", label: "Parallelogram" },
 ] as const;
 
 const shapeLabels: Record<ShapeType, string> = {
@@ -45,53 +49,69 @@ const shapeLabels: Record<ShapeType, string> = {
   circle: "Circle",
   database: "Database cylinder",
   rhombus: "Rhombus",
+  cloud: "Cloud",
+  hexagon: "Hexagon",
+  document: "Document",
+  parallelogram: "Parallelogram",
 };
 
+function shapeStyle(shape: ShapeType) {
+  if (shape === "circle") {
+    return { borderRadius: "50%" };
+  }
+
+  if (shape === "database") {
+    return { borderRadius: "50% / 12%" };
+  }
+
+  if (shape === "rhombus") {
+    return { clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)" };
+  }
+
+  if (shape === "hexagon") {
+    return { clipPath: "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)" };
+  }
+
+  if (shape === "document") {
+    return { clipPath: "polygon(0% 0%, 100% 0%, 100% 82%, 82% 100%, 0% 100%)" };
+  }
+
+  if (shape === "parallelogram") {
+    return { clipPath: "polygon(18% 0%, 100% 0%, 82% 100%, 0% 100%)" };
+  }
+
+  return { borderRadius: 8 };
+}
+
 function ShapePreview({ shape }: { shape: ShapeType }) {
-  const shapeStyle =
-    shape === "circle"
-      ? {
-          borderRadius: "50%",
-        }
-      : shape === "database"
-        ? {
-            borderRadius: "50% / 12%",
-          }
-        : shape === "rhombus"
-          ? {
-              clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
-            }
-          : {
-              borderRadius: 6,
-            };
+  if (shape === "cloud") {
+    return (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 100 70"
+        className="h-12 w-16 text-blue-50 dark:text-blue-950"
+      >
+        <path
+          d="M28 61C14 61 8 52 8 43C8 33 16 25 28 25C31 10 43 5 55 5C69 5 80 14 82 28C93 29 98 36 98 45C98 55 91 61 80 61Z"
+          fill="currentColor"
+          stroke="#2563eb"
+          strokeWidth="3"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
+  }
 
   return (
     <span
       aria-hidden="true"
       className="block h-12 w-16 border-2 border-blue-500 bg-blue-50 dark:bg-blue-950"
-      style={shapeStyle}
+      style={shapeStyle(shape)}
     />
   );
 }
 
 function ShapeNode({ data, selected }: NodeProps<CanvasNode>) {
-  const shapeStyle =
-    data.shape === "circle"
-      ? {
-          borderRadius: "50%",
-        }
-      : data.shape === "database"
-        ? {
-            borderRadius: "50% / 12%",
-          }
-        : data.shape === "rhombus"
-          ? {
-              clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
-            }
-          : {
-              borderRadius: 8,
-            };
-
   return (
     <>
       <NodeResizer
@@ -102,12 +122,34 @@ function ShapeNode({ data, selected }: NodeProps<CanvasNode>) {
         keepAspectRatio={data.shape === "circle"}
       />
       <Handle type="target" position={Position.Left} />
-      <div
-        className="flex h-full w-full items-center justify-center border-2 border-blue-500 bg-blue-50 px-3 text-center text-sm font-medium text-zinc-900 dark:bg-blue-950 dark:text-zinc-100"
-        style={shapeStyle}
-      >
-        {data.label || "Untitled"}
-      </div>
+      {data.shape === "cloud" ? (
+        <div className="relative h-full w-full">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 100 70"
+            preserveAspectRatio="none"
+            className="absolute inset-0 h-full w-full text-blue-50 dark:text-blue-950"
+          >
+            <path
+              d="M28 61C14 61 8 52 8 43C8 33 16 25 28 25C31 10 43 5 55 5C69 5 80 14 82 28C93 29 98 36 98 45C98 55 91 61 80 61Z"
+              fill="currentColor"
+              stroke="#2563eb"
+              strokeWidth="3"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+          <span className="relative flex h-full w-full items-center justify-center px-5 text-center text-sm font-medium text-zinc-900 dark:text-zinc-100">
+            {data.label || "Untitled"}
+          </span>
+        </div>
+      ) : (
+        <div
+          className="flex h-full w-full items-center justify-center border-2 border-blue-500 bg-blue-50 px-3 text-center text-sm font-medium text-zinc-900 dark:bg-blue-950 dark:text-zinc-100"
+          style={shapeStyle(data.shape)}
+        >
+          {data.label || "Untitled"}
+        </div>
+      )}
       <Handle type="source" position={Position.Right} />
     </>
   );

@@ -1,6 +1,14 @@
 import type { Edge, Node } from "@xyflow/react";
 
-export type ShapeType = "rectangle" | "circle" | "database" | "rhombus";
+export type ShapeType =
+  | "rectangle"
+  | "circle"
+  | "database"
+  | "rhombus"
+  | "cloud"
+  | "hexagon"
+  | "document"
+  | "parallelogram";
 
 export type CanvasNode = Node<{ label: string; shape: ShapeType }>;
 export type CanvasEdge = Edge;
@@ -43,6 +51,14 @@ function normalizeCanvasNode(value: unknown): CanvasNode | null {
     value.data.shape === "database" ||
     value.data.shape === "rhombus"
       ? value.data.shape
+      : value.data.shape === "cloud"
+        ? value.data.shape
+      : value.data.shape === "hexagon"
+        ? value.data.shape
+      : value.data.shape === "document"
+        ? value.data.shape
+      : value.data.shape === "parallelogram"
+        ? value.data.shape
       : "rectangle";
 
   return {
