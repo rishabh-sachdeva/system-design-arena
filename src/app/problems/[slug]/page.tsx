@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { createPracticeSession } from "@/app/problems/actions";
+import { Expandable } from "@/components/expandable";
 import { ListLoading } from "@/components/list-loading";
 import { SessionList } from "@/components/session-list";
 import { SiteHeader } from "@/components/site-header";
@@ -14,7 +15,7 @@ import {
   secondaryButton,
 } from "@/components/ui";
 import { getUser } from "@/lib/current-user";
-import { difficultyOptions, topicOptions } from "@/lib/problem-options";
+import { difficultyOptions } from "@/lib/problem-options";
 import { getProblemBySlug } from "@/lib/problems";
 import { getSessions } from "@/lib/sessions";
 
@@ -38,23 +39,21 @@ async function ProblemDetail({ params }: ProblemPageProps) {
   const difficulty = difficultyOptions.find(
     ({ value }) => value === problem.difficulty,
   );
-  const topic = topicOptions.find(({ value }) => value === problem.topic);
 
   return (
     <>
       <h1 className="mt-5 text-3xl font-semibold tracking-tight sm:text-4xl">
         {problem.title}
       </h1>
-      <p className="mt-4 max-w-2xl text-lg leading-8">{problem.description}</p>
-      <p className={`mt-3 text-sm ${mutedText}`}>
-        {difficulty?.label}, {topic?.label.toLowerCase()},{" "}
-        {problem.estimatedMinutes} minutes
+      <p className={`mt-2 text-sm ${mutedText}`}>
+        {difficulty?.label}, {problem.estimatedMinutes} min
       </p>
+      <p className="mt-4 max-w-2xl text-lg leading-8">{problem.description}</p>
 
       <div className="mt-7 flex flex-wrap items-center gap-3">
         {openSession && (
           <Link href={`/practice/${openSession.id}`} className={primaryButton}>
-            Resume your session
+            Resume
           </Link>
         )}
         <form action={createPracticeSession}>
@@ -64,44 +63,37 @@ async function ProblemDetail({ params }: ProblemPageProps) {
             className={openSession ? secondaryButton : primaryButton}
           >
             {openSession
-              ? "Start a new one"
+              ? "Start new"
               : user
-                ? "Start the interview"
+                ? "Start"
                 : "Sign in to start"}
           </button>
         </form>
-        {user && !openSession && (
-          <p className={`text-sm ${mutedText}`}>
-            The clock starts right away. You can pause it.
-          </p>
-        )}
       </div>
 
-      <div className="mt-12 grid gap-10 sm:grid-cols-2">
+      <ul className="mt-10 max-w-2xl divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
         {[
           { title: "Requirements", items: problem.requirements },
           { title: "Constraints", items: problem.constraints },
         ].map(({ title, items }) => (
-          <section key={title}>
-            <h2 className="text-lg font-semibold">{title}</h2>
-            <ul className="mt-3 grid list-disc gap-2 pl-5 leading-7 marker:text-zinc-400">
-              {items.map((item) => (
-                <li key={item.id}>{item.text}</li>
-              ))}
-            </ul>
-          </section>
+          <li key={title}>
+            <Expandable title={title} note={items.length}>
+              <ul className="grid list-disc gap-1.5 pl-4 leading-7 marker:text-zinc-400">
+                {items.map((item) => (
+                  <li key={item.id}>{item.text}</li>
+                ))}
+              </ul>
+            </Expandable>
+          </li>
         ))}
-      </div>
-      <p className={`mt-8 text-sm ${mutedText}`}>
-        Hints are available during the interview if you get stuck.
-      </p>
-
-      {sessions.length > 0 && (
-        <section className="mt-12">
-          <h2 className="mb-3 text-lg font-semibold">Your sessions</h2>
-          <SessionList sessions={sessions} />
-        </section>
-      )}
+        {sessions.length > 0 && (
+          <li>
+            <Expandable title="Your sessions" note={sessions.length}>
+              <SessionList sessions={sessions} />
+            </Expandable>
+          </li>
+        )}
+      </ul>
     </>
   );
 }

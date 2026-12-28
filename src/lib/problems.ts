@@ -1,26 +1,14 @@
-import {
-  type ProblemDifficulty,
-  type ProblemTopic,
-} from "@/generated/prisma/client";
+import type { ProblemDifficulty } from "@/generated/prisma/client";
 
 import { prisma } from "@/lib/prisma";
 
-export type ProblemFilters = {
-  difficulty?: ProblemDifficulty;
-  topic?: ProblemTopic;
-};
-
-export function getProblems(filters: ProblemFilters = {}) {
+export function getProblems(difficulty?: ProblemDifficulty) {
   return prisma.problem.findMany({
-    where: {
-      difficulty: filters.difficulty,
-      topic: filters.topic,
-    },
+    where: { difficulty },
     select: {
       id: true,
       slug: true,
       title: true,
-      description: true,
       difficulty: true,
       topic: true,
       estimatedMinutes: true,

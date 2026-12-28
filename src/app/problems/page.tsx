@@ -9,7 +9,7 @@ import { getUser } from "@/lib/current-user";
 import {
   difficultyOptions,
   parseDifficulty,
-  parseTopic,
+  shortTitle,
   topicOptions,
 } from "@/lib/problem-options";
 import { getProblems } from "@/lib/problems";
@@ -20,30 +20,26 @@ export const metadata: Metadata = { title: "Problems" };
 type ProblemsPageProps = {
   searchParams: Promise<{
     difficulty?: string;
-    topic?: string;
   }>;
 };
 
-function FilterRow({
-  label,
-  options,
-  selected,
-  hrefFor,
-}: {
-  label: string;
-  options: readonly { value: string; label: string }[];
-  selected: string;
-  hrefFor: (value: string) => string;
-}) {
+const labelFor = (
+  options: readonly { value: string; label: string }[],
+  value: string,
+) => options.find((option) => option.value === value)?.label;
+
+function DifficultyFilter({ selected }: { selected: string }) {
   return (
-    <nav aria-label={label} className="flex flex-wrap gap-1.5">
-      {options.map((option) => {
-        const isSelected = option.value === selected;
+    <nav aria-label="Difficulty" className="flex flex-wrap gap-1.5">
+      {difficultyOptions.map(({ value, label }) => {
+        const isSelected = value === selected;
 
         return (
           <Link
-            key={option.value}
-            href={hrefFor(option.value)}
+            key={value}
+            href={
+              value === "ALL" ? "/problems" : `/problems?difficulty=${value}`
+            }
             aria-current={isSelected ? "true" : undefined}
             className={`rounded-full px-3 py-1.5 text-sm ${
               isSelected
@@ -51,7 +47,7 @@ function FilterRow({
                 : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
             }`}
           >
-            {option.label}
+            {label}
           </Link>
         );
       })}
@@ -62,23 +58,10 @@ function FilterRow({
 async function ProblemList({ searchParams }: ProblemsPageProps) {
   const params = await searchParams;
   const difficulty = parseDifficulty(params.difficulty);
-  const topic = parseTopic(params.topic);
   const [problems, sessions] = await Promise.all([
-    getProblems({ difficulty, topic }),
+    getProblems(difficulty),
     getUser().then((user) => (user ? getSessions(user.id) : [])),
   ]);
-
-  const hrefFor = (next: { difficulty?: string; topic?: string }) => {
-    const query = new URLSearchParams();
-
-    for (const [key, value] of Object.entries({ difficulty, topic, ...next })) {
-      if (value && value !== "ALL") {
-        query.set(key, value);
-      }
-    }
-
-    return query.size > 0 ? `/problems?${query}` : "/problems";
-  };
 
   const progressFor = (problemId: string) => {
     const mine = sessions.filter(({ problem }) => problem.id === problemId);
@@ -89,7 +72,7 @@ async function ProblemList({ searchParams }: ProblemsPageProps) {
     }
 
     if (scores.length > 0) {
-      return `Best score ${Math.max(...scores)}`;
+      return `Best ${Math.max(...scores)}`;
     }
 
     return mine.length > 0 ? "Finished" : null;
@@ -97,33 +80,22 @@ async function ProblemList({ searchParams }: ProblemsPageProps) {
 
   return (
     <>
-      <div className="mt-7 grid gap-2">
-        <FilterRow
-          label="Difficulty"
-          options={difficultyOptions}
-          selected={difficulty ?? "ALL"}
-          hrefFor={(value) => hrefFor({ difficulty: value })}
-        />
-        <FilterRow
-          label="Topic"
-          options={topicOptions}
-          selected={topic ?? "ALL"}
-          hrefFor={(value) => hrefFor({ topic: value })}
-        />
+      <div className="mt-6">
+        <DifficultyFilter selected={difficulty ?? "ALL"} />
       </div>
 
       {problems.length === 0 ? (
         <p className={`mt-10 ${mutedText}`}>
-          No problems match both filters.{" "}
+          No problems here yet.{" "}
           <Link
             href="/problems"
             className="font-medium text-blue-700 hover:underline dark:text-blue-400"
           >
-            Show all problems
+            Show all
           </Link>
         </p>
       ) : (
-        <ul className="mt-8 divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        <ul className="mt-6 divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
           {problems.map((problem) => {
             const progress = progressFor(problem.id);
 
@@ -131,34 +103,26 @@ async function ProblemList({ searchParams }: ProblemsPageProps) {
               <li key={problem.id}>
                 <Link
                   href={`/problems/${problem.slug}`}
-                  className="group grid gap-x-8 gap-y-1 py-5 sm:grid-cols-[1fr_auto]"
+                  className={`group flex items-baseline gap-4 py-3.5 text-sm ${mutedText}`}
                 >
-                  <span>
-                    <span className="text-lg font-semibold group-hover:text-blue-700 dark:group-hover:text-blue-400">
-                      {problem.title}
-                    </span>
-                    <span
-                      className={`mt-1 block max-w-2xl leading-7 ${mutedText}`}
-                    >
-                      {problem.description}
-                    </span>
-                  </span>
-                  <span
-                    className={`text-sm leading-7 sm:text-right ${mutedText}`}
-                  >
-                    <span className="block">
-                      {
-                        difficultyOptions.find(
-                          ({ value }) => value === problem.difficulty,
-                        )?.label
-                      }
-                      , {problem.estimatedMinutes} min
+                  <span className="mr-auto flex flex-wrap items-baseline gap-x-3">
+                    <span className="text-base font-medium text-zinc-950 group-hover:text-blue-700 dark:text-white dark:group-hover:text-blue-400">
+                      {shortTitle(problem.title)}
                     </span>
                     {progress && (
-                      <span className="block font-medium text-blue-700 dark:text-blue-400">
+                      <span className="text-blue-700 dark:text-blue-400">
                         {progress}
                       </span>
                     )}
+                  </span>
+                  <span className="hidden w-28 shrink-0 sm:block">
+                    {labelFor(topicOptions, problem.topic)}
+                  </span>
+                  <span className="w-14 shrink-0">
+                    {labelFor(difficultyOptions, problem.difficulty)}
+                  </span>
+                  <span className="w-12 shrink-0 text-right whitespace-nowrap tabular-nums">
+                    {problem.estimatedMinutes} min
                   </span>
                 </Link>
               </li>
@@ -175,9 +139,7 @@ export default function ProblemsPage({ searchParams }: ProblemsPageProps) {
     <>
       <SiteHeader />
       <main className={pageShell}>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Choose a problem
-        </h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Problem list</h1>
         <Suspense fallback={<ListLoading />}>
           <ProblemList searchParams={searchParams} />
         </Suspense>

@@ -23,8 +23,8 @@ async function LimitNotice({ searchParams }: HistoryPageProps) {
       role="alert"
       className="mt-6 rounded-lg bg-amber-50 px-3 py-2.5 text-sm leading-6 text-amber-900 dark:bg-amber-950 dark:text-amber-100"
     >
-      You have started as many sessions as you can for now. Resume one below, or
-      start a new one tomorrow.
+      You have reached today&apos;s limit. Resume a session, or start a new one
+      tomorrow.
     </p>
   ) : null;
 }
@@ -36,12 +36,9 @@ async function History() {
   if (sessions.length === 0) {
     return (
       <div className="mt-8">
-        <p className={mutedText}>
-          Sessions you start will show up here, so you can resume them or look
-          back at how you did.
-        </p>
+        <p className={mutedText}>Nothing here yet.</p>
         <Link href="/problems" className={`mt-5 ${primaryButton}`}>
-          Choose a problem
+          Problem list
         </Link>
       </div>
     );
@@ -54,42 +51,20 @@ async function History() {
     (sum, { activeSeconds }) => sum + activeSeconds,
     0,
   );
-  const stats = [
-    { label: "Finished", value: String(finished.length) },
-    { label: "Time practiced", value: formatDuration(totalSeconds) },
-    {
-      label: "Average self-score",
-      value:
-        scores.length === 0
-          ? "None yet"
-          : `${Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)} / 100`,
-    },
+  const summary = [
+    `${finished.length} finished`,
+    `${formatDuration(totalSeconds)} practiced`,
+    ...(scores.length > 0
+      ? [
+          `average score ${Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)}`,
+        ]
+      : []),
   ];
 
   return (
     <>
-      <dl className="mt-8 flex flex-wrap gap-x-12 gap-y-5">
-        {stats.map(({ label, value }) => (
-          <div key={label}>
-            <dt className={`text-sm ${mutedText}`}>{label}</dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums">
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {open.length > 0 && (
-        <section className="mt-12">
-          <h2 className="mb-3 text-lg font-semibold">In progress</h2>
-          <SessionList sessions={open} />
-        </section>
-      )}
-      {finished.length > 0 && (
-        <section className="mt-12">
-          <h2 className="mb-3 text-lg font-semibold">Finished</h2>
-          <SessionList sessions={finished} />
-        </section>
-      )}
+      <p className={`mt-2 mb-6 ${mutedText}`}>{summary.join(", ")}</p>
+      <SessionList sessions={[...open, ...finished]} />
     </>
   );
 }
@@ -99,12 +74,12 @@ export default function HistoryPage({ searchParams }: HistoryPageProps) {
     <>
       <SiteHeader />
       <main className={pageShell}>
-        <h1 className="text-3xl font-semibold tracking-tight">Your practice</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">History</h1>
         <Suspense fallback={null}>
           <LimitNotice searchParams={searchParams} />
         </Suspense>
         <Suspense
-          fallback={<p className={`mt-8 ${mutedText}`}>Loading sessions…</p>}
+          fallback={<p className={`mt-8 ${mutedText}`}>Loading…</p>}
         >
           <History />
         </Suspense>

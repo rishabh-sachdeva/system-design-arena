@@ -4,7 +4,7 @@ import {
 } from "@/generated/prisma/client";
 
 export const difficultyOptions = [
-  { value: "ALL", label: "All difficulties" },
+  { value: "ALL", label: "All" },
   { value: ProblemDifficulty.EASY, label: "Easy" },
   { value: ProblemDifficulty.MEDIUM, label: "Medium" },
   { value: ProblemDifficulty.HARD, label: "Hard" },
@@ -27,6 +27,7 @@ export function parseDifficulty(value?: string) {
   );
 }
 
-export function parseTopic(value?: string) {
-  return Object.values(ProblemTopic).find((topic) => topic === value);
+/** Every title starts with "Design", which only adds noise in a list. */
+export function shortTitle(title: string) {
+  return title.replace(/^Design (an? )?/, "");
 }
