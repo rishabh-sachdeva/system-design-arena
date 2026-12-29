@@ -17,14 +17,16 @@ export async function getSessions(userId: string, problemId?: string) {
       startedAt: true,
       activeSeconds: true,
       selfReview: true,
+      solution: { select: { id: true } },
       problem: {
         select: { id: true, title: true, slug: true, estimatedMinutes: true },
       },
     },
   });
 
-  return sessions.map(({ selfReview, ...session }) => ({
+  return sessions.map(({ selfReview, solution, ...session }) => ({
     ...session,
+    isPosted: solution !== null,
     score: reviewScore(parseSelfReview(selfReview)),
   }));
 }

@@ -24,7 +24,7 @@ async function AccountMenu() {
       <span className="ml-auto flex items-center gap-3 sm:ml-0">
         <span className="font-medium">Guest</span>
         <Link href="/sign-in" className={linkClass}>
-          Save my work
+          Sign in
         </Link>
       </span>
     );

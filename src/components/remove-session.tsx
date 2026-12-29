@@ -24,9 +24,11 @@ function DeleteButton() {
 export function RemoveSession({
   sessionId,
   title,
+  isPosted,
 }: {
   sessionId: string;
   title: string;
+  isPosted: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -52,6 +54,7 @@ export function RemoveSession({
         </h2>
         <p id={`${id}-text`} className={`mt-2 leading-6 ${mutedText}`}>
           Your {title} design, notes, and scores will be gone for good.
+          {isPosted && " Your posted solution will be taken down too."}
         </p>
         <div className="mt-6 flex justify-end gap-2">
           <button

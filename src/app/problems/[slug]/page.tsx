@@ -18,6 +18,7 @@ import { getUser } from "@/lib/current-user";
 import { difficultyOptions } from "@/lib/problem-options";
 import { getProblemBySlug } from "@/lib/problems";
 import { getSessions } from "@/lib/sessions";
+import { countSolutions } from "@/lib/solutions";
 
 export const metadata: Metadata = { title: "Problem" };
 
@@ -34,6 +35,7 @@ async function ProblemDetail({ params }: ProblemPageProps) {
   }
 
   const user = await getUser();
+  const solutionCount = await countSolutions(problem.id);
   const sessions = user ? await getSessions(user.id, problem.id) : [];
   const openSession = sessions.find(({ status }) => status === "IN_PROGRESS");
   const difficulty = difficultyOptions.find(
@@ -69,6 +71,12 @@ async function ProblemDetail({ params }: ProblemPageProps) {
                 : "Sign in to start"}
           </button>
         </form>
+        <Link
+          href={`/problems/${problem.slug}/solutions`}
+          className="px-1 text-sm font-medium text-blue-700 hover:underline dark:text-blue-400"
+        >
+          Solutions ({solutionCount})
+        </Link>
       </div>
 
       <ul className="mt-10 max-w-2xl divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">

@@ -37,7 +37,11 @@ export function SessionList({ sessions }: { sessions: SessionSummary[] }) {
                 {session.score} / 100
               </span>
             )}
-            <RemoveSession sessionId={session.id} title={title} />
+            <RemoveSession
+              sessionId={session.id}
+              title={title}
+              isPosted={session.isPosted}
+            />
             <Link
               href={
                 isOpen

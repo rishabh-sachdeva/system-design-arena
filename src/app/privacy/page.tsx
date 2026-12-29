@@ -27,7 +27,11 @@ const sections: { title: string; body: ReactNode }[] = [
   },
   {
     title: "How we use it",
-    body: "To sign you in and show you your own work. We do not show ads, sell your data, or use it to train AI. Other people using the app cannot see your work.",
+    body: "To sign you in and show you your own work. We do not show ads, sell your data, or use it to train AI. Other people cannot see your work unless you post it.",
+  },
+  {
+    title: "Posting a solution",
+    body: "Posting is optional. Anyone can then see your diagram, your notes, and the name you choose, but never your email or scores. You can take a post down at any time, and deleting the session or your account removes it too. Your likes and dislikes are only shown as totals.",
   },
   {
     title: "Cookies",
