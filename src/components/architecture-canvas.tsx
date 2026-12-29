@@ -3,8 +3,11 @@
 import {
   addEdge,
   Background,
+  BaseEdge,
   ConnectionMode,
   Controls,
+  EdgeLabelRenderer,
+  getBezierPath,
   Handle,
   MarkerType,
   NodeResizer,
@@ -15,6 +18,7 @@ import {
   useNodesState,
   useReactFlow,
   type Connection,
+  type EdgeProps,
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -36,6 +40,7 @@ import {
   defaultTextSize,
   facingHandles,
   findFreeSpot,
+  maxLabelLength,
   maxNodeTextLength,
   parseCanvasGraph,
   shapeLabels,
@@ -65,6 +70,10 @@ const CanvasModeContext = createContext<{
    * node, which brings back a selection that was just cleared. */
   setNodeLabel: (id: string, label: string) => void;
   growNode: (id: string, height: number) => void;
+  /** The arrow whose text is being typed. */
+  editingEdgeId: string | null;
+  setEditingEdgeId: (id: string | null) => void;
+  setEdgeLabel: (id: string, label: string) => void;
 }>({
   readOnly: false,
   arrowFrom: null,
@@ -73,6 +82,9 @@ const CanvasModeContext = createContext<{
   onNewTextOpened: () => {},
   setNodeLabel: () => {},
   growNode: () => {},
+  editingEdgeId: null,
+  setEditingEdgeId: () => {},
+  setEdgeLabel: () => {},
 });
 
 const handles = [
@@ -211,6 +223,91 @@ function ShapeNode({ id, data, selected }: NodeProps<CanvasNode>) {
 
 const nodeTypes = { shape: ShapeNode };
 
+function ArrowEdge({
+  id,
+  label,
+  selected,
+  markerEnd,
+  style,
+  sourceX,
+  sourceY,
+  sourcePosition,
+  targetX,
+  targetY,
+  targetPosition,
+}: EdgeProps<CanvasEdge>) {
+  const { readOnly, editingEdgeId, setEditingEdgeId, setEdgeLabel } =
+    useContext(CanvasModeContext);
+  const [path, labelX, labelY] = getBezierPath({
+    sourceX,
+    sourceY,
+    sourcePosition,
+    targetX,
+    targetY,
+    targetPosition,
+  });
+  const text = String(label ?? "");
+  const isEditing = !readOnly && editingEdgeId === id;
+
+  return (
+    <>
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} style={style} />
+      {(isEditing || text.trim() || (selected && !readOnly)) && (
+        <EdgeLabelRenderer>
+          {/* Events here bubble to the arrow, so clicking the text selects it. */}
+          <div
+            className="nodrag nopan absolute w-max max-w-48 text-center text-xs leading-4 text-zinc-900 dark:text-zinc-100"
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+              pointerEvents: readOnly ? "none" : "all",
+              zIndex: isEditing || selected ? 1001 : undefined,
+            }}
+          >
+            {isEditing ? (
+              <textarea
+                autoFocus
+                aria-label="Arrow text"
+                defaultValue={text}
+                maxLength={maxLabelLength}
+                rows={1}
+                onFocus={(event) => event.target.select()}
+                onBlur={(event) => {
+                  setEdgeLabel(id, event.target.value.trim());
+                  setEditingEdgeId(null);
+                }}
+                onKeyDown={(event) => {
+                  event.stopPropagation();
+                  if (
+                    event.key === "Escape" ||
+                    (event.key === "Enter" && (event.metaKey || event.ctrlKey))
+                  ) {
+                    event.currentTarget.blur();
+                  }
+                }}
+                className="nowheel field-sizing-content block min-w-20 max-w-48 resize-none rounded bg-white px-1.5 py-1 text-center outline-2 outline-blue-600 dark:bg-zinc-900"
+              />
+            ) : text.trim() ? (
+              <span className="block whitespace-pre-wrap break-words rounded bg-background px-1 py-0.5">
+                {text}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setEditingEdgeId(id)}
+                className="rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-zinc-600 hover:border-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400"
+              >
+                Add text
+              </button>
+            )}
+          </div>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  );
+}
+
+const edgeTypes = { arrow: ArrowEdge };
+
 function createNode(
   kind: ComponentKind | undefined,
   shape: ShapeType,
@@ -303,6 +400,7 @@ function Canvas({
   // Set while the "Draw arrow" tool is on. `from` is null until a start is picked.
   const [arrow, setArrow] = useState<{ from: string | null } | null>(null);
   const [newTextId, setNewTextId] = useState<string | null>(null);
+  const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
 
   const serialized = useMemo(() => serialize(nodes, edges), [nodes, edges]);
@@ -511,18 +609,17 @@ function Canvas({
     });
   };
 
-  const onConnect = (connection: Connection) =>
+  const onConnect = (connection: Connection) => {
+    const id = `edge-${crypto.randomUUID()}`;
+
     setEdges((current) =>
       addEdge<CanvasEdge>(
-        {
-          ...connection,
-          id: `edge-${crypto.randomUUID()}`,
-          label: "",
-          data: { async: false },
-        },
+        { ...connection, id, label: "", data: { async: false } },
         current,
       ),
     );
+    setEditingEdgeId(id);
+  };
 
   const pickArrowEnd = (node: CanvasNode) => {
     if (!arrow || arrow.from === node.id) {
@@ -536,20 +633,31 @@ function Canvas({
       return;
     }
 
-    // Select the new arrow, so its label field opens right away.
+    const edge = createEdge(source.id, node.id, "");
+
+    // Select the new arrow and open its text, ready to type in.
     setNodes((current) =>
       current.map((item) => ({ ...item, selected: false })),
     );
     setEdges((current) => [
       ...current.map((edge) => ({ ...edge, selected: false })),
       {
-        ...createEdge(source.id, node.id, ""),
+        ...edge,
         ...facingHandles(source, node),
         selected: true,
       },
     ]);
+    setEditingEdgeId(edge.id);
     setArrow(null);
   };
+
+  const setEdgeLabel = useCallback(
+    (id: string, label: string) =>
+      setEdges((current) =>
+        current.map((edge) => (edge.id === id ? { ...edge, label } : edge)),
+      ),
+    [setEdges],
+  );
 
   const setNodeLabel = useCallback(
     (id: string, label: string) =>
@@ -586,6 +694,7 @@ function Canvas({
     () =>
       edges.map((edge) => ({
         ...edge,
+        type: "arrow",
         markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18, color: edgeColor },
         style: {
           stroke: edge.selected ? defaultShapeColor : edgeColor,
@@ -676,16 +785,25 @@ function Canvas({
             onNewTextOpened: () => setNewTextId(null),
             setNodeLabel,
             growNode,
+            editingEdgeId,
+            setEditingEdgeId,
+            setEdgeLabel,
           }}
         >
           <ReactFlow
             nodes={nodes}
             edges={styledEdges}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
             onNodeClick={(_event, node) => pickArrowEnd(node)}
+            onEdgeDoubleClick={(_event, edge) => {
+              if (!readOnly && !arrow) {
+                setEditingEdgeId(edge.id);
+              }
+            }}
             connectOnClick={!arrow}
             connectionRadius={36}
             connectionLineStyle={{ stroke: defaultShapeColor, strokeWidth: 2 }}
@@ -868,14 +986,16 @@ function Canvas({
             {selectedEdge && (
               <>
                 <label className="col-span-full grid gap-1.5 text-sm font-medium">
-                  What does it carry?
-                  <input
+                  Text
+                  <textarea
+                    rows={2}
+                    maxLength={maxLabelLength}
                     value={String(selectedEdge.label ?? "")}
                     placeholder="For example, write event"
                     onChange={(event) =>
-                      updateEdge(selectedEdge.id, { label: event.target.value })
+                      setEdgeLabel(selectedEdge.id, event.target.value)
                     }
-                    className={fieldClass}
+                    className={`resize-none ${fieldClass}`}
                   />
                 </label>
                 <label className="flex items-center gap-2 text-sm">

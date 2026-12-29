@@ -72,7 +72,7 @@ export const defaultTextSize = { width: 180, height: 44 };
 
 const maxNodes = 300;
 const maxEdges = 600;
-const maxLabelLength = 200;
+export const maxLabelLength = 200;
 export const maxNodeTextLength = 2000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
