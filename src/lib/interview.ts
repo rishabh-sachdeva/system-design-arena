@@ -23,7 +23,7 @@ export const interviewStages = [
   },
   {
     id: "data",
-    title: "API and data",
+    title: "APIs and System Interface",
     share: 0.2,
     goal: "Define the main endpoints and the data behind them.",
     prompts: [
@@ -46,23 +46,12 @@ export const interviewStages = [
   {
     id: "deep-dive",
     title: "Deep dive",
-    share: 0.2,
-    goal: "Pick the hardest part and go one level deeper.",
+    share: 0.3,
+    goal: "Go deeper on the hardest part, and explain what you chose and why.",
     prompts: [
       "What breaks first when traffic grows ten times?",
       "What happens when this component fails or runs slowly?",
-      "How do you handle hot keys, retries, and duplicates?",
-    ],
-  },
-  {
-    id: "trade-offs",
-    title: "Trade-offs",
-    share: 0.1,
-    goal: "Close by naming what you gave up and what you would do next.",
-    prompts: [
-      "Which decision are you least sure about?",
       "What did you give up, and when would you choose differently?",
-      "What would you monitor on the first day?",
     ],
   },
 ] as const;
@@ -121,15 +110,33 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function readText(value: unknown) {
-  return typeof value === "string" ? value.slice(0, maxNoteLength) : "";
+function readText(value: unknown, maxLength = maxNoteLength) {
+  return typeof value === "string" ? value.slice(0, maxLength) : "";
+}
+
+/** Trade-offs used to be its own stage. Older notes move into the deep dive. */
+function readDeepDive(source: Record<string, unknown>) {
+  // Leaves room for both, so joining two long notes never cuts any text.
+  const deepDive = readText(source["deep-dive"], 2 * maxNoteLength + 100);
+  const tradeOffs = readText(source["trade-offs"]);
+
+  if (!tradeOffs.trim()) {
+    return deepDive;
+  }
+
+  return deepDive.trim()
+    ? `${deepDive.trimEnd()}\n\nTrade-offs:\n${tradeOffs}`
+    : tradeOffs;
 }
 
 export function parseNotes(value: unknown): InterviewNotes {
   const source = isRecord(value) ? value : {};
 
   return Object.fromEntries(
-    interviewStages.map((stage) => [stage.id, readText(source[stage.id])]),
+    interviewStages.map(({ id }) => [
+      id,
+      id === "deep-dive" ? readDeepDive(source) : readText(source[id]),
+    ]),
   ) as InterviewNotes;
 }
 

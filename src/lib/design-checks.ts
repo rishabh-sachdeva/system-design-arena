@@ -44,7 +44,9 @@ export function runDesignChecks(
   graph: CanvasGraph,
   notes: InterviewNotes,
 ): DesignCheck[] {
-  const { nodes, edges } = graph;
+  const { edges } = graph;
+  // Text boxes are notes on the canvas, not parts of the system.
+  const nodes = graph.nodes.filter((node) => node.data.shape !== "text");
   const has = (kinds: ComponentKind[]) =>
     nodes.some((node) => {
       const kind = kindOf(node);
@@ -114,13 +116,13 @@ export function runDesignChecks(
         : "Write down at least requests per second and storage.",
     },
     {
-      id: "trade-offs",
-      passed: notes["trade-offs"].trim() !== "",
-      title: "Trade-offs are written down",
+      id: "deep-dive",
+      passed: notes["deep-dive"].trim() !== "",
+      title: "The deep dive is written down",
       detail:
-        notes["trade-offs"].trim() !== ""
-          ? "You noted what you gave up."
-          : "Name one decision you would make differently in another context.",
+        notes["deep-dive"].trim() !== ""
+          ? "You went into detail on one part."
+          : "Pick the hardest part. Say what you chose and what you gave up.",
     },
   ];
 }

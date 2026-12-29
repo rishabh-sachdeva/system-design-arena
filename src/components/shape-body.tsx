@@ -1,6 +1,6 @@
 import type { ShapeType } from "@/lib/canvas";
 
-const outlines: Record<Exclude<ShapeType, "rectangle">, string> = {
+const outlines: Record<Exclude<ShapeType, "rectangle" | "text">, string> = {
   circle: "M50 1C77 1 99 23 99 50S77 99 50 99S1 77 1 50S23 1 50 1Z",
   database: "M1 14C1 -3 99 -3 99 14V86C99 103 1 103 1 86Z",
   queue: "M8 1H92C101 1 101 99 92 99H8C-1 99 -1 1 8 1Z",
@@ -20,6 +20,10 @@ const details: Partial<Record<ShapeType, string>> = {
 
 /** Fills its positioned parent with a shape whose border survives any resize. */
 export function ShapeBody({ shape, color }: { shape: ShapeType; color: string }) {
+  if (shape === "text") {
+    return null;
+  }
+
   if (shape === "rectangle") {
     return (
       <span

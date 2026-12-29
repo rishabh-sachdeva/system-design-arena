@@ -10,6 +10,7 @@ export const shapeTypes = [
   "hexagon",
   "document",
   "parallelogram",
+  "text",
 ] as const;
 
 export type ShapeType = (typeof shapeTypes)[number];
@@ -24,6 +25,7 @@ export const shapeLabels: Record<ShapeType, string> = {
   hexagon: "Hexagon",
   document: "Document",
   parallelogram: "Parallelogram",
+  text: "Text",
 };
 
 export const componentKinds = {
@@ -66,10 +68,12 @@ export const emptyCanvasGraph: CanvasGraph = {
 };
 
 export const defaultNodeSize = { width: 160, height: 84 };
+export const defaultTextSize = { width: 180, height: 44 };
 
 const maxNodes = 300;
 const maxEdges = 600;
 const maxLabelLength = 200;
+export const maxNodeTextLength = 2000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -119,7 +123,7 @@ function normalizeNode(value: unknown): CanvasNode | null {
     width: firstNumber(value.width, style.width) ?? defaultNodeSize.width,
     height: firstNumber(value.height, style.height) ?? defaultNodeSize.height,
     data: {
-      label: value.data.label.slice(0, maxLabelLength),
+      label: value.data.label.slice(0, maxNodeTextLength),
       shape: isShapeType(shape) ? shape : "rectangle",
       ...(isComponentKind(kind) ? { kind } : {}),
     },

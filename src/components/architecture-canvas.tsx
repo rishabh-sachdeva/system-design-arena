@@ -33,8 +33,10 @@ import {
   componentKinds,
   defaultNodeSize,
   defaultShapeColor,
+  defaultTextSize,
   facingHandles,
   findFreeSpot,
+  maxNodeTextLength,
   parseCanvasGraph,
   shapeLabels,
   shapeTypes,
@@ -49,12 +51,29 @@ const edgeColor = "#71717a";
 const fitOptions = { maxZoom: 1, padding: "10%" } as const;
 const DRAG_TYPE = "application/system-design-component";
 const kinds = Object.keys(componentKinds) as ComponentKind[];
+const drawnShapes = shapeTypes.filter((shape) => shape !== "text");
 
 const CanvasModeContext = createContext<{
   readOnly: boolean;
   /** The component a new arrow starts from, once it has been picked. */
   arrowFrom: string | null;
-}>({ readOnly: false, arrowFrom: null });
+  isDrawingArrow: boolean;
+  /** A text box that was just added, so it opens ready to type in. */
+  newTextId: string | null;
+  onNewTextOpened: () => void;
+  /** Merges into the latest node. React Flow's own updaters replace the whole
+   * node, which brings back a selection that was just cleared. */
+  setNodeLabel: (id: string, label: string) => void;
+  growNode: (id: string, height: number) => void;
+}>({
+  readOnly: false,
+  arrowFrom: null,
+  isDrawingArrow: false,
+  newTextId: null,
+  onNewTextOpened: () => {},
+  setNodeLabel: () => {},
+  growNode: () => {},
+});
 
 const handles = [
   { id: "right", position: Position.Right },
@@ -64,11 +83,34 @@ const handles = [
 ];
 
 function ShapeNode({ id, data, selected }: NodeProps<CanvasNode>) {
-  const { readOnly, arrowFrom } = useContext(CanvasModeContext);
-  const { updateNodeData } = useReactFlow<CanvasNode, CanvasEdge>();
-  const [isEditing, setIsEditing] = useState(false);
+  const {
+    readOnly,
+    arrowFrom,
+    isDrawingArrow,
+    newTextId,
+    onNewTextOpened,
+    setNodeLabel,
+    growNode,
+  } = useContext(CanvasModeContext);
+  const [isEditing, setIsEditing] = useState(newTextId === id);
   const component = data.kind && componentKinds[data.kind];
-  const label = data.label.trim() || "Untitled";
+  const isText = data.shape === "text";
+  const label =
+    data.label.trim() || (isText ? (readOnly ? "" : "Text") : "Untitled");
+  const labelRef = useRef<HTMLSpanElement>(null);
+  const fittedLabelRef = useRef(data.label);
+
+  // When the text changes, make the box taller if it no longer fits.
+  useEffect(() => {
+    const element = labelRef.current;
+
+    if (readOnly || !element || fittedLabelRef.current === data.label) {
+      return;
+    }
+
+    fittedLabelRef.current = data.label;
+    growNode(id, element.scrollHeight + (isText ? 16 : 44));
+  }, [data.label, growNode, id, isEditing, isText, readOnly]);
 
   return (
     <div
@@ -79,49 +121,77 @@ function ShapeNode({ id, data, selected }: NodeProps<CanvasNode>) {
       }`}
       onDoubleClick={() => !readOnly && setIsEditing(true)}
     >
-      <NodeResizer
-        color={defaultShapeColor}
-        isVisible={selected && !readOnly}
-        minWidth={90}
-        minHeight={56}
-      />
       <ShapeBody
         shape={data.shape}
         color={component?.color ?? defaultShapeColor}
       />
-      <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden px-4 text-center text-zinc-900 dark:text-zinc-100">
+      {isText && !readOnly && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 rounded-lg border border-dashed border-zinc-400 opacity-0 group-hover:opacity-100"
+        />
+      )}
+      <div
+        className={`relative flex h-full w-full flex-col text-zinc-900 dark:text-zinc-100 ${
+          isText ? "px-2 py-2 text-left" : "items-center justify-center px-4 text-center"
+        } ${isEditing ? "" : "overflow-hidden"}`}
+      >
         {component && label !== component.label && (
           <span className="text-xs leading-4 text-zinc-600 dark:text-zinc-400">
             {component.label}
           </span>
         )}
         {isEditing ? (
-          <input
+          <textarea
             autoFocus
-            aria-label="Component name"
+            aria-label={isText ? "Text" : "Component name"}
             defaultValue={data.label}
-            onFocus={(event) => event.target.select()}
+            maxLength={maxNodeTextLength}
+            rows={1}
+            onFocus={(event) => {
+              event.target.select();
+              onNewTextOpened();
+            }}
             onBlur={(event) => {
-              updateNodeData(id, { label: event.target.value });
+              setNodeLabel(id, event.target.value);
               setIsEditing(false);
             }}
             onKeyDown={(event) => {
+              // Enter starts a new line. Clicking outside or Escape finishes.
               event.stopPropagation();
-              if (event.key === "Enter") {
+              if (
+                event.key === "Escape" ||
+                (event.key === "Enter" && (event.metaKey || event.ctrlKey))
+              ) {
                 event.currentTarget.blur();
               }
-              if (event.key === "Escape") {
-                setIsEditing(false);
-              }
             }}
-            className="nodrag w-full rounded bg-white px-1 text-center text-sm font-medium outline-2 outline-blue-600 dark:bg-zinc-900"
+            className={`nodrag nowheel field-sizing-content min-h-7 w-full shrink-0 resize-none rounded bg-white px-1 py-1 text-sm leading-5 outline-2 outline-blue-600 dark:bg-zinc-900 ${
+              isText ? "" : "text-center font-medium"
+            }`}
           />
         ) : (
-          <span className="line-clamp-3 text-sm font-medium leading-5">
+          <span
+            ref={labelRef}
+            className={`block max-h-full w-full overflow-hidden whitespace-pre-wrap break-words text-sm leading-5 ${
+              isText ? (data.label.trim() ? "" : "text-zinc-500") : "font-medium"
+            }`}
+          >
             {label}
           </span>
         )}
       </div>
+      {/* After the body, so the corners sit on top and are easy to grab. */}
+      <NodeResizer
+        color={defaultShapeColor}
+        isVisible={!readOnly && !isDrawingArrow && !isEditing}
+        minWidth={isText ? 60 : 90}
+        minHeight={isText ? 36 : 56}
+        lineClassName={selected ? "" : "opacity-0"}
+        handleClassName={`h-3! w-3! rounded-sm! border-2! border-white! after:absolute after:-inset-1.5 after:content-[''] dark:border-zinc-900! ${
+          selected ? "" : "opacity-0 group-hover:opacity-100"
+        }`}
+      />
       {handles.map((handle) => (
         <Handle
           key={handle.id}
@@ -131,7 +201,7 @@ function ShapeNode({ id, data, selected }: NodeProps<CanvasNode>) {
           className={
             readOnly
               ? "opacity-0!"
-              : "h-3! w-3! border-2! border-white! bg-zinc-400! transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-blue-600! group-hover:bg-blue-600! dark:border-zinc-900! dark:bg-zinc-500!"
+              : `${isText ? "opacity-0! group-hover:opacity-100!" : ""} h-3! w-3! border-2! border-white! bg-zinc-400! transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-blue-600! group-hover:bg-blue-600! dark:border-zinc-900! dark:bg-zinc-500!`
           }
         />
       ))}
@@ -150,9 +220,13 @@ function createNode(
     id: `node-${crypto.randomUUID()}`,
     type: "shape",
     position,
-    ...defaultNodeSize,
+    ...(shape === "text" ? defaultTextSize : defaultNodeSize),
     data: {
-      label: kind ? componentKinds[kind].label : shapeLabels[shape],
+      label: kind
+        ? componentKinds[kind].label
+        : shape === "text"
+          ? ""
+          : shapeLabels[shape],
       shape,
       ...(kind ? { kind } : {}),
     },
@@ -228,6 +302,7 @@ function Canvas({
     useReactFlow<CanvasNode, CanvasEdge>();
   // Set while the "Draw arrow" tool is on. `from` is null until a start is picked.
   const [arrow, setArrow] = useState<{ from: string | null } | null>(null);
+  const [newTextId, setNewTextId] = useState<string | null>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
 
   const serialized = useMemo(() => serialize(nodes, edges), [nodes, edges]);
@@ -407,6 +482,10 @@ function Canvas({
 
     const node = createNode(kind, shape, position);
 
+    if (shape === "text") {
+      setNewTextId(node.id);
+    }
+
     setNodes((current) => [
       ...current.map((item) => ({ ...item, selected: false })),
       { ...node, selected: true },
@@ -472,6 +551,28 @@ function Canvas({
     setArrow(null);
   };
 
+  const setNodeLabel = useCallback(
+    (id: string, label: string) =>
+      setNodes((current) =>
+        current.map((node) =>
+          node.id === id ? { ...node, data: { ...node.data, label } } : node,
+        ),
+      ),
+    [setNodes],
+  );
+
+  const growNode = useCallback(
+    (id: string, height: number) =>
+      setNodes((current) =>
+        current.map((node) =>
+          node.id === id && height > (node.height ?? 0)
+            ? { ...node, height }
+            : node,
+        ),
+      ),
+    [setNodes],
+  );
+
   const updateSelectedNode = (data: Partial<CanvasNode["data"]>) =>
     setNodes((current) =>
       current.map((node) =>
@@ -513,10 +614,19 @@ function Canvas({
       className="flex shrink-0 cursor-grab items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
     >
       <span className="relative block h-5 w-7 shrink-0">
-        <ShapeBody
-          shape={shape}
-          color={kind ? componentKinds[kind].color : defaultShapeColor}
-        />
+        {shape === "text" ? (
+          <span
+            aria-hidden="true"
+            className="flex h-full items-center justify-center text-base font-medium"
+          >
+            T
+          </span>
+        ) : (
+          <ShapeBody
+            shape={shape}
+            color={kind ? componentKinds[kind].color : defaultShapeColor}
+          />
+        )}
       </span>
       {label}
     </button>
@@ -537,12 +647,13 @@ function Canvas({
               componentKinds[kind].shape,
             ),
           )}
+          {paletteItem("text", shapeLabels.text, undefined, "text")}
           <details className="shrink-0 lg:mt-1">
             <summary className="cursor-pointer rounded-lg px-2 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800">
               Basic shapes
             </summary>
             <div className="flex lg:flex-col">
-              {shapeTypes.map((shape) =>
+              {drawnShapes.map((shape) =>
                 paletteItem(shape, shapeLabels[shape], undefined, shape),
               )}
             </div>
@@ -557,7 +668,15 @@ function Canvas({
         onDrop={onDrop}
       >
         <CanvasModeContext
-          value={{ readOnly, arrowFrom: arrow?.from ?? null }}
+          value={{
+            readOnly,
+            arrowFrom: arrow?.from ?? null,
+            isDrawingArrow: arrow !== null,
+            newTextId,
+            onNewTextOpened: () => setNewTextId(null),
+            setNodeLabel,
+            growNode,
+          }}
         >
           <ReactFlow
             nodes={nodes}
@@ -679,65 +798,71 @@ function Canvas({
             {selectedNode && (
               <>
                 <label className="col-span-full grid gap-1.5 text-sm font-medium">
-                  Name
-                  <input
+                  {selectedNode.data.shape === "text" ? "Text" : "Name"}
+                  <textarea
                     value={selectedNode.data.label}
+                    rows={2}
+                    maxLength={maxNodeTextLength}
                     onChange={(event) =>
                       updateSelectedNode({ label: event.target.value })
                     }
-                    className={fieldClass}
+                    className={`resize-none ${fieldClass}`}
                   />
                 </label>
-                <label className="grid gap-1.5 text-sm font-medium">
-                  Type
-                  <select
-                    value={selectedNode.data.kind ?? ""}
-                    onChange={(event) => {
-                      const kind = (event.target.value || undefined) as
-                        | ComponentKind
-                        | undefined;
-                      const oldKind = selectedNode.data.kind;
-                      const hasDefaultName =
-                        oldKind &&
-                        selectedNode.data.label ===
-                          componentKinds[oldKind].label;
+                {selectedNode.data.shape !== "text" && (
+                  <>
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      Type
+                      <select
+                        value={selectedNode.data.kind ?? ""}
+                        onChange={(event) => {
+                          const kind = (event.target.value || undefined) as
+                            | ComponentKind
+                            | undefined;
+                          const oldKind = selectedNode.data.kind;
+                          const hasDefaultName =
+                            oldKind &&
+                            selectedNode.data.label ===
+                              componentKinds[oldKind].label;
 
-                      updateSelectedNode({
-                        kind,
-                        ...(kind ? { shape: componentKinds[kind].shape } : {}),
-                        ...(kind && hasDefaultName
-                          ? { label: componentKinds[kind].label }
-                          : {}),
-                      });
-                    }}
-                    className={fieldClass}
-                  >
-                    <option value="">Plain shape</option>
-                    {kinds.map((kind) => (
-                      <option key={kind} value={kind}>
-                        {componentKinds[kind].label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="grid gap-1.5 text-sm font-medium">
-                  Shape
-                  <select
-                    value={selectedNode.data.shape}
-                    onChange={(event) =>
-                      updateSelectedNode({
-                        shape: event.target.value as ShapeType,
-                      })
-                    }
-                    className={fieldClass}
-                  >
-                    {shapeTypes.map((shape) => (
-                      <option key={shape} value={shape}>
-                        {shapeLabels[shape]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                          updateSelectedNode({
+                            kind,
+                            ...(kind ? { shape: componentKinds[kind].shape } : {}),
+                            ...(kind && hasDefaultName
+                              ? { label: componentKinds[kind].label }
+                              : {}),
+                          });
+                        }}
+                        className={fieldClass}
+                      >
+                        <option value="">Plain shape</option>
+                        {kinds.map((kind) => (
+                          <option key={kind} value={kind}>
+                            {componentKinds[kind].label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      Shape
+                      <select
+                        value={selectedNode.data.shape}
+                        onChange={(event) =>
+                          updateSelectedNode({
+                            shape: event.target.value as ShapeType,
+                          })
+                        }
+                        className={fieldClass}
+                      >
+                        {drawnShapes.map((shape) => (
+                          <option key={shape} value={shape}>
+                            {shapeLabels[shape]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
+                )}
               </>
             )}
             {selectedEdge && (
