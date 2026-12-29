@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/site-header";
 import { mutedText, pageShell, primaryButton } from "@/components/ui";
 import { requireUser } from "@/lib/current-user";
 import { formatDuration } from "@/lib/interview";
+import { UNFINISHED_DAYS } from "@/lib/retention";
 import { getSessions } from "@/lib/sessions";
 
 export const metadata: Metadata = { title: "History" };
@@ -65,6 +66,12 @@ async function History() {
     <>
       <p className={`mt-2 mb-6 ${mutedText}`}>{summary.join(", ")}</p>
       <SessionList sessions={[...open, ...finished]} />
+      {open.length > 0 && !user.isGuest && (
+        <p className={`mt-4 text-sm ${mutedText}`}>
+          Unfinished sessions are deleted after {UNFINISHED_DAYS} days without
+          practice.
+        </p>
+      )}
     </>
   );
 }

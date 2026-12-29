@@ -12,9 +12,22 @@ import {
 } from "@/components/ui";
 import { getUser } from "@/lib/current-user";
 import { interviewStages, stageMinutes } from "@/lib/interview";
+import { UNFINISHED_DAYS } from "@/lib/retention";
 import { getSessions } from "@/lib/sessions";
 
 const EXAMPLE_MINUTES = 60;
+
+const faqs = [
+  {
+    question: "What is this?",
+    answer:
+      "A free hobby project for practicing system design. We are still working on it, so expect changes and a few rough edges.",
+  },
+  {
+    question: "How long is my work kept?",
+    answer: `Finished sessions stay until you delete them. Unfinished ones are deleted after ${UNFINISHED_DAYS} days without practice. Guest work is deleted after about a week.`,
+  },
+];
 
 async function ContinuePractice() {
   const user = await getUser();
@@ -71,6 +84,19 @@ export default function Home() {
                   <p className={`text-sm leading-6 ${mutedText}`}>
                     {stage.goal}
                   </p>
+                </Expandable>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="mt-16">
+          <h2 className="text-lg font-semibold">FAQ</h2>
+          <ul className="mt-3 max-w-xl divide-y divide-zinc-200 dark:divide-zinc-800">
+            {faqs.map(({ question, answer }) => (
+              <li key={question}>
+                <Expandable title={question}>
+                  <p className={`text-sm leading-6 ${mutedText}`}>{answer}</p>
                 </Expandable>
               </li>
             ))}

@@ -125,7 +125,8 @@ export async function reopenSession(formData: FormData) {
 
   await prisma.practiceSession.updateMany({
     where: { id, userId: user.id, status: "COMPLETED" },
-    data: { status: "IN_PROGRESS", endedAt: null },
+    // Keep `endedAt`, so the clean-up knows this was finished once.
+    data: { status: "IN_PROGRESS" },
   });
 
   redirect(`/practice/${id}`);

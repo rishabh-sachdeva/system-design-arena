@@ -58,7 +58,7 @@ Never commit any of the secrets below or share them in a chat.
 - **Checks:** GitHub runs lint, tests, a build, and a trial database setup on
   every pull request and every push to `main`.
 - **Clean-up:** once a day, Vercel deletes guest work that nobody can reach any
-  more. It needs `CRON_SECRET`.
+  more, and sessions left unfinished for 30 days (`src/lib/retention.ts`). It needs `CRON_SECRET`.
 - **Limits:** one network can start 10 guests an hour, with 1,000 a day overall.
   Guests can start 10 sessions a day and accounts 50. Change these in
   `src/lib/limits.ts`.

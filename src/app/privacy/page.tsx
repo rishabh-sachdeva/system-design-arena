@@ -43,7 +43,7 @@ const sections: { title: string; body: ReactNode }[] = [
   },
   {
     title: "How long we keep it",
-    body: "Your account stays until you delete it. Guest work is deleted after about a week without practice. Deleted data can remain in database backups for a short time.",
+    body: "Your account and finished sessions stay until you delete them. Unfinished sessions are deleted after 30 days without practice. Guest work is deleted after about a week without practice. Deleted data can remain in database backups for a short time.",
   },
   {
     title: "Deleting your data",
