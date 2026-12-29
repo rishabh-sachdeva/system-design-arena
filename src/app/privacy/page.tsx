@@ -57,8 +57,8 @@ const sections: { title: string; body: ReactNode }[] = [
         <Link href="/sign-in" className="underline">
           sign-in page
         </Link>
-        . Removing a single session from your history hides it, and deleting your
-        account erases it.
+        . You can also remove a single session from your history, which deletes
+        it for good.
       </>
     ),
   },

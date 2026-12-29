@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { discardSession } from "@/app/practice/actions";
+import { RemoveSession } from "@/components/remove-session";
 import { mutedText } from "@/components/ui";
 import { formatDuration } from "@/lib/interview";
 import { shortTitle } from "@/lib/problem-options";
@@ -37,16 +37,7 @@ export function SessionList({ sessions }: { sessions: SessionSummary[] }) {
                 {session.score} / 100
               </span>
             )}
-            <form action={discardSession}>
-              <input type="hidden" name="sessionId" value={session.id} />
-              <button
-                type="submit"
-                aria-label={`Remove ${title} from history`}
-                className="hover:text-red-700 dark:hover:text-red-400"
-              >
-                Remove
-              </button>
-            </form>
+            <RemoveSession sessionId={session.id} title={title} />
             <Link
               href={
                 isOpen

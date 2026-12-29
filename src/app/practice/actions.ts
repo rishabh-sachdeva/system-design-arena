@@ -131,15 +131,12 @@ export async function reopenSession(formData: FormData) {
   redirect(`/practice/${id}`);
 }
 
-/** Hides a session from history. The data stays in the database. */
-export async function discardSession(formData: FormData) {
+/** Deletes a session for good, along with its saved designs. */
+export async function deleteSession(formData: FormData) {
   const id = requireId(formData.get("sessionId"));
   const user = await requireUser("/history");
 
-  await prisma.practiceSession.updateMany({
-    where: { id, userId: user.id },
-    data: { status: "ABANDONED", endedAt: new Date() },
-  });
+  await prisma.practiceSession.deleteMany({ where: { id, userId: user.id } });
 
   refresh();
 }
