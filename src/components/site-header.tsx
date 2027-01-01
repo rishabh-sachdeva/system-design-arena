@@ -57,6 +57,9 @@ export function SiteHeader() {
         <Link href="/" className="mr-auto basis-full font-semibold sm:basis-auto">
           System Design Arena
         </Link>
+        <Link href="/learn" className={linkClass}>
+          Learn
+        </Link>
         <Link href="/problems" className={linkClass}>
           Problems
         </Link>

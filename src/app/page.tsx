@@ -61,8 +61,8 @@ export default function Home() {
           <Link href="/problems" className={primaryButton}>
             Problem list
           </Link>
-          <Link href="/history" className={secondaryButton}>
-            History
+          <Link href="/learn" className={secondaryButton}>
+            Learn the basics
           </Link>
         </div>
 
